@@ -258,3 +258,51 @@ describe('AppState 角色', () => {
     expect(notified).toBe(1);
   });
 });
+
+describe('AppState split terminal visibility', () => {
+  beforeEach(() => {
+    state.setSessions(['a', 'b', 'c', 'd', 'e'].map((id) => session(id)));
+  });
+
+  it('keeps ids unique and allows at most four panes', () => {
+    state.addVisibleSession('a');
+    state.addVisibleSession('b');
+    state.addVisibleSession('c');
+    state.addVisibleSession('d');
+    expect(state.visibleSessionIds).toEqual(['e', 'a', 'b', 'c']);
+    expect(new Set(state.visibleSessionIds).size).toBe(state.visibleSessionIds.length);
+    expect(state.activeSessionId).toBe('c');
+  });
+
+  it('replaces only the active slot when selecting a session outside the grid', () => {
+    state.setActive('a');
+    state.addVisibleSession('b');
+    state.addVisibleSession('c');
+    state.addVisibleSession('d');
+    state.setActive('e');
+    expect(state.visibleSessionIds).toEqual(['a', 'b', 'c', 'e']);
+    expect(state.activeSessionId).toBe('e');
+  });
+
+  it('removes an inactive or active pane without closing the session', () => {
+    state.setActive('a');
+    state.addVisibleSession('b');
+    state.addVisibleSession('c');
+    state.removeVisibleSession('b');
+    expect(state.visibleSessionIds).toEqual(['a', 'c']);
+    expect(state.activeSessionId).toBe('c');
+    state.removeVisibleSession('c');
+    expect(state.visibleSessionIds).toEqual(['a']);
+    expect(state.activeSessionId).toBe('a');
+    expect(state.sessions.map((item) => item.id)).toContain('c');
+  });
+
+  it('does not remove the final pane and clears visible panes after all sessions close', () => {
+    state.setActive('a');
+    state.removeVisibleSession('a');
+    expect(state.visibleSessionIds).toEqual(['a']);
+    state.setSessions([]);
+    expect(state.visibleSessionIds).toEqual([]);
+    expect(state.activeSessionId).toBeNull();
+  });
+});

@@ -74,7 +74,7 @@ test('節點的手動操作：開終端機、複製提示、開終端機並啟�
     await expect(window.locator('.session-item', { hasText: '新工作流 · Agent shell' })).toHaveCount(
       1,
     );
-    await expect(window.locator('.term-host:not([hidden]) .xterm-rows')).toContainText(
+    await expect(window.locator('.terminal-pane.active:not([hidden]) .term-host .xterm-rows')).toContainText(
       realWorkDir,
       { timeout: 60_000 },
     );
@@ -108,7 +108,7 @@ test('節點的手動操作：開終端機、複製提示、開終端機並啟�
     await expect(window.locator('#input-text')).toHaveValue(prompt);
 
     // 提示留在面板裡等人自己按送出，這裡不打任何字給 Claude。
-    await expect(window.locator('.term-host:not([hidden]) .xterm-rows')).toContainText(
+    await expect(window.locator('.terminal-pane.active:not([hidden]) .term-host .xterm-rows')).toContainText(
       /Claude Code v\d/,
       { timeout: 180_000 },
     );

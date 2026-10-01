@@ -42,7 +42,7 @@ export async function launchApp(
  * 命中其他工作階段的終端機 (Playwright 的 strict mode 會直接報錯)。
  */
 export const activeRows = (window: Page) =>
-  window.locator('.term-host:not([hidden]) .xterm-rows');
+  window.locator('.terminal-pane.active:not([hidden]) .term-host .xterm-rows');
 
 /** 某個工作階段那一列。*/
 export const sessionRow = (window: Page, name: string) =>
@@ -50,7 +50,7 @@ export const sessionRow = (window: Page, name: string) =>
 
 /** 打字進作用中的終端機 (先點一下讓 xterm 拿到焦點)。*/
 export async function runInTerminal(window: Page, command: string): Promise<void> {
-  await window.locator('.term-host:not([hidden]) .xterm-screen').click();
+  await window.locator('.terminal-pane.active:not([hidden]) .term-host .xterm-screen').click();
   await window.keyboard.type(command);
   await window.keyboard.press('Enter');
 }

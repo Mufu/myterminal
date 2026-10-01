@@ -1,11 +1,11 @@
 # 手動測試檢查表
 
-版本：0.1.2 (main 2026-09-18)。互動版（可直接勾結果）在 Claude 的 artifact 頁面；這份是同一份案例的純文字版。
+版本：0.2.0（2026-10-01）。本檢查表列出此版本的手動驗收項目。
 
 ## 環境準備
 
 - Windows 11，16 GB 以上記憶體。
-- 執行檔三選一：`dist\myterminal-0.1.2-win.zip`（解壓一次到任何資料夾，跑裡面的 `myterminal.exe`，啟動約 3 到 4 秒，建議）；`dist\myterminal-0.1.2-setup.exe`（安裝版，啟動最快）；`D:\AndroidStudioProjects\claude_code\myterminal\myterminal-0.1.2-portable.exe`（免安裝單檔，每次啟動要解壓約 40 秒）。
+- 執行檔三選一：`dist\myterminal-0.2.0-win.zip`（解壓一次到任何資料夾，跑裡面的 `myterminal.exe`，啟動約 3 到 4 秒，建議）；`dist\myterminal-0.2.0-setup.exe`（安裝版，啟動最快）；`D:\AndroidStudioProjects\claude_code\myterminal\myterminal-0.2.0-portable.exe`（免安裝單檔，每次啟動要解壓約 40 秒）。
 - WSL 已裝 Ubuntu；PuTTY 的 `plink.exe` 在 `C:\Program Files\PuTTY\` 或 PATH 上（SSH 案例用）。SSH 案例可用本機 sshd：`wsl.exe -u root -e bash scripts/wsl-sshd-setup.sh` 會開 127.0.0.1:2222，帳號 `mtssh`，密碼 `mtssh-e2e`。
 - `claude`（已登入 Max）、`codex`（已登入 ChatGPT）、`muse`（已裝，未登入）、`opencode`（已裝，免費模型不需金鑰）都在 PATH 上。裝新 CLI 後要重開 myterminal。
 - 會用到 Claude / Codex 的案例只消耗訂閱額度，不會扣款；OpenCode 用 `opencode/mimo-v2.5-free` 免費模型，只需要網路。
@@ -20,8 +20,8 @@
 ### A1 啟動：zip 版與免安裝版
 
 步驟：
-1. 解壓 `myterminal-0.1.2-win.zip` 到任何資料夾，雙擊裡面的 `myterminal.exe`，計時到視窗出現。
-2. 雙擊 `myterminal-0.1.2-portable.exe`，同樣計時。
+1. 解壓 `myterminal-0.2.0-win.zip` 到任何資料夾，雙擊裡面的 `myterminal.exe`，計時到視窗出現。
+2. 雙擊 `myterminal-0.2.0-portable.exe`，同樣計時。
 
 預期：
 - zip 版約 2 到 4 秒出現主視窗（主行程改成用到工作流時才載入 LangGraph，量到從 3.1 秒降到 1.5 秒）；免安裝單檔約 40 秒（每次啟動都要解壓）。
@@ -33,7 +33,7 @@
 ### A2 安裝版安裝與啟動（需要 會安裝到目前使用者）
 
 步驟：
-1. 執行 `dist\myterminal-0.1.2-setup.exe`。
+1. 執行 `dist\myterminal-0.2.0-setup.exe`。
 2. 從桌面或開始功能表捷徑啟動。
 3. 「應用程式與功能」裡移除。
 
@@ -316,6 +316,23 @@
 
 預期：
 - app 在幾秒內完全結束；工作管理員裡沒有殘留的 myterminal 或 powershell 行程。
+
+結果：☐ 通過 ☐ 失敗 ☐ 略過　備註：
+
+### C20 四格分割、尺寸與終端機剪貼簿
+
+步驟：
+1. 建立四個 PowerShell 工作階段；在清單對前三列按 ⊞ 加入分割。
+2. 確認中央依序呈現一格、左右兩格、最多四格的 2×2 畫面。再建立第五個工作階段，確認格子數仍為四；點未顯示的工作階段，確認它替換目前作用中的格子。
+3. 按已加入工作階段旁的 ▣ 將它移出畫面；確認 PowerShell 仍執行且清單列仍在。拖曳右側欄左緣改變寬度，再用標題列按鈕收合及展開側欄；拖曳工具列下緣改變高度。重開 app，確認尺寸設定有記住。
+4. 在一格輸出 `COPY_ME_42` 並選取它，測試 Ctrl+Shift+C、右鍵選單的「複製」與 Ctrl+C，將結果貼到記事本確認內容。之後清除選取，在 PowerShell 執行長時間命令，按 Ctrl+C 確認它中斷。
+5. 在記事本複製 `echo PASTE_SHORTCUT_OK`，分別測試 Ctrl+V、Shift+Insert 與右鍵選單的「貼上」，按 Enter 確認各自只在作用中的 PowerShell 執行。
+
+預期：
+- 同時顯示上限為四個；一格滿版、兩格左右排列、三至四格採 2×2 排列。第五個工作階段不會增加第五格。
+- ▣ 只移出畫面，不會關閉或停止工作階段。點未顯示列只替換作用中的格子。
+- 右側欄寬度、收合狀態與工具列高度可調整並在重開後保留。
+- 有選取文字時 Ctrl+C 複製；沒有選取時 Ctrl+C 中斷前景程式。Ctrl+Shift+C、右鍵複製及三種貼上方式各自有效，輸入只送到作用中的格子。
 
 結果：☐ 通過 ☐ 失敗 ☐ 略過　備註：
 
@@ -870,7 +887,7 @@
 6. 關掉 app 再開，重複步驟 2 只看「角色資料夾」那一格。
 
 預期：
-- 步驟 2 的資料夾預設是 `%APPDATA%\myterminaloles`，狀態列寫「0 個角色（0 個檔案略過）」。
+- 步驟 2 的資料夾預設是 `%APPDATA%\myterminal\roles`，狀態列寫「0 個角色（0 個檔案略過）」。
 - 步驟 3 之後狀態列變成「約 290 個角色（約 40 個檔案略過）」，清單依 `Engineering`、`Testing`、`Product` 這種顯示名稱分組（不是目錄名），「內建」那一組在最上面。
 - 步驟 4 略過的檔案裡看得到 `README.md`、`CONTRIBUTING.md` 與 `integrations/`、`strategy/` 底下的檔案，各自寫了原因。選完欄位顯示 `👁️ Code Reviewer`，「權限」跳成「唯讀」。
 - 步驟 5 跑得起來，回答是英文（角色的提示是英文的）或中文都算通過，重點是回答裡認得出它在扮演 code reviewer。任務標頭那一列旁邊的角色標籤寫 `👁️ Code Reviewer`。

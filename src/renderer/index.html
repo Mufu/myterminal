@@ -71,6 +71,7 @@
           </svg>
           <span class="btn-label">清除畫面</span>
         </button>
+        <div id="toolbar-resize" class="layout-resize horizontal" role="separator" tabindex="0" aria-label="調整工具列高度" aria-orientation="horizontal"></div>
       </header>
 
       <main id="terminal-area">
@@ -136,9 +137,11 @@
       </main>
 
       <aside id="session-panel">
+        <div id="sidebar-resize" class="layout-resize vertical" role="separator" tabindex="0" aria-label="調整側欄寬度" aria-orientation="vertical"></div>
         <header id="session-panel-head">
           <h2>工作階段</h2>
           <span id="session-count">0</span>
+          <button id="sidebar-toggle" type="button" title="收起側欄" aria-label="收起側欄">»</button>
         </header>
         <ul id="session-list"></ul>
 

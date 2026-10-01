@@ -110,6 +110,12 @@ renderer 的模組：
 | `workflow-editor-model.ts` | 畫布的狀態與規則（純物件，不碰 DOM） |
 | `workflow-editor-view.ts` | 畫布的 DOM 殼：卡片、連線、屬性面板、滑鼠 |
 
+## 終端機分割與尺寸
+
+`AppState.visibleSessionIds` 維護目前顯示的工作階段，最多四個；每個工作階段仍有自己的 `TerminalView`。`syncTerminals()` 只顯示集合中的檢視並依序排列：一格滿版、兩格左右排列、三至四格採 2×2。點未顯示的工作階段會以它替換作用中的格子；從畫面移除工作階段不會關閉其 PTY。
+
+`TerminalView` 的 `ResizeObserver` 透過 `FitAddon` 重新量測顯示中的格子，將 cols/rows 傳給 PTY。建立時先以 80×24 啟動 PTY；renderer 收到 id 後才建立並登記隱藏的 `TerminalView`，加入狀態並顯示格子，再以 `resize(true)` 將實際量測尺寸同步給 PTY。`LayoutResizer` 管理工具列高度與右側欄寬度、收合狀態，持久化在 renderer 的 `localStorage`。終端機剪貼簿快捷鍵與右鍵選單使用 xterm 的 selection、clipboard API 及 `Terminal.paste()`，沒有選取時 Ctrl+C 保留給 shell 中斷程序。
+
 ## 主題
 
 `styles.css` 只有一份元件規則，顏色／圓角／邊框／版面尺寸全部是 CSS custom
@@ -146,8 +152,8 @@ property：`:root`（等同 `html[data-theme="dark"]`）是深色，
 renderer 端沒有第二份狀態：`AppState` 多存一份 `profiles`，
 `profiles:changed` 一到就 `setProfiles()`，`ProfileListView` 跟
 `SessionListView` 一樣訂閱同一個 `AppState` 重畫。
-點一列時走的是 `main.ts` 裡同一個 `createSession()`，
-所以「先量 cols/rows 再 spawn」的順序對兩個入口都成立。
+點一列時走的是 `main.ts` 裡同一個 `createSession()`。
+兩個入口都共用相同流程：先以 80×24 建立 PTY，收到 id 後才建立並顯示 `TerminalView`，再將它量得的 cols/rows 同步給 PTY。
 
 ## 角色庫 (RoleLibrary + SettingsStore)
 
@@ -444,9 +450,7 @@ main → renderer（`webContents.send`）：
 
 ### 建立工作階段的順序
 
-`cols` / `rows` 必須在 spawn 之前就決定，但要先有 xterm.js 的實例才量得到。
-所以流程是：renderer 先建立 `TerminalView`（此時還沒有 id，輸入透過閉包回呼），
-量出尺寸後才 `createSession`，拿到 id 再綁定。
+目前流程是：renderer 先呼叫 `createSession(profile, 80, 24)`，由 main 建立 PTY 並回傳工作階段 id；收到 id 後才建立 `TerminalView` 並綁定輸入與 resize 回呼。renderer 將檢視加入狀態並顯示後，以 xterm 的 `FitAddon` 量測可見格子，再用 `resize(true)` 把實際 cols/rows 同步給已啟動的 PTY。
 
 另外 `session:changed`（`webContents.send`）與 `session:create` 的回覆
 （`ipcMain.handle` 的 Promise）走的是不同的佇列，**兩邊都可能先到**：

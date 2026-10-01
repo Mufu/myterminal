@@ -70,7 +70,7 @@ test('連開六個 PowerShell 再全部關掉：每一個都有自己的終端�
   await expect(window.locator('#session-count')).toHaveText('6');
   // 一個工作階段一個終端機檢視，不能多也不能少。
   await expect(window.locator('.term-host')).toHaveCount(6);
-  await expect(window.locator('.term-host:not([hidden])')).toHaveCount(1);
+  await expect(window.locator('.terminal-pane.active:not([hidden]) .term-host')).toHaveCount(1);
   await expect(activeRows(window)).toContainText('PS ', { timeout: 40_000 });
   await shot(window, 'six');
 

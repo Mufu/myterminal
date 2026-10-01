@@ -45,6 +45,8 @@ export class SessionListView {
     private readonly state: AppState,
     private readonly onClose: (id: string) => void,
     private readonly onTakeOver: (session: SessionInfo) => void,
+    private readonly onShowTogether: (id: string) => void,
+    private readonly onRemoveFromSplit: (id: string) => void,
   ) {
     this.state.subscribe(() => this.render());
     this.render();
@@ -61,6 +63,7 @@ export class SessionListView {
       item.className = 'session-item';
       item.classList.toggle('active', session.id === this.state.activeSessionId);
       item.classList.toggle('exited', !running);
+      item.classList.toggle('in-split', this.state.visibleSessionIds.includes(session.id));
       item.dataset.id = session.id;
       item.addEventListener('click', () => this.state.setActive(session.id));
 
@@ -135,6 +138,23 @@ export class SessionListView {
       }
       body.append(name, meta);
 
+      const shown = this.state.visibleSessionIds.includes(session.id);
+      const split = document.createElement('button');
+      split.type = 'button';
+      split.className = 'session-split';
+      split.textContent = shown ? '▣' : '⊞';
+      split.title = shown ? '移出分割畫面' : '加入分割畫面';
+      split.setAttribute('aria-label', `${split.title}：${session.name}`);
+      split.setAttribute('aria-pressed', String(shown));
+      split.disabled = shown
+        ? this.state.visibleSessionIds.length <= 1
+        : this.state.visibleSessionIds.length >= 4;
+      split.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (shown) this.onRemoveFromSplit(session.id);
+        else this.onShowTogether(session.id);
+      });
+
       const close = document.createElement('button');
       close.type = 'button';
       close.className = 'session-close';
@@ -146,7 +166,7 @@ export class SessionListView {
         this.onClose(session.id);
       });
 
-      item.append(dot, body, close);
+      item.append(dot, body, split, close);
       this.list.appendChild(item);
     }
   }

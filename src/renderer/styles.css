@@ -384,8 +384,8 @@ body {
 #app {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr var(--panel-width);
-  grid-template-rows: var(--toolbar-height) 1fr;
+  grid-template-columns: minmax(0, 1fr) var(--sidebar-size, var(--panel-width));
+  grid-template-rows: var(--toolbar-size, var(--toolbar-height)) minmax(0, 1fr);
   height: 100%;
 }
 
@@ -407,6 +407,7 @@ body {
 
 /* ---- 工具列 ---- */
 #toolbar {
+  position: relative;
   grid-column: 1;
   grid-row: 1;
   display: flex;
@@ -415,6 +416,41 @@ body {
   padding: 0 var(--toolbar-pad-x);
   background: var(--chrome);
   border-bottom: 1px solid var(--border);
+  overflow: visible;
+}
+
+#toolbar button,
+#theme-select {
+  max-height: calc(var(--toolbar-size, var(--toolbar-height)) - 6px);
+}
+
+.layout-resize {
+  position: absolute;
+  z-index: 5;
+  touch-action: none;
+}
+
+.layout-resize.horizontal {
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 8px;
+  cursor: row-resize;
+}
+
+.layout-resize.vertical {
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  cursor: col-resize;
+}
+
+.layout-resize:hover,
+.layout-resize:focus-visible {
+  background: var(--accent);
+  opacity: 0.45;
+  outline: none;
 }
 
 #toolbar button,
@@ -579,11 +615,26 @@ body {
 #terminals {
   position: relative;
   flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 6px;
   min-height: 0;
   overflow: hidden;
   border-radius: var(--term-radius);
   background: var(--terminal-bg);
   box-shadow: var(--term-surround);
+}
+
+#terminals[data-count='2'],
+#terminals[data-count='3'],
+#terminals[data-count='4'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#terminals[data-count='3'],
+#terminals[data-count='4'] {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
 }
 
 /* 捲軸：Windows 預設的淺色粗捲軸在深色面板上太搶眼。
@@ -600,14 +651,115 @@ body {
   scrollbar-color: var(--scrollbar) transparent;
 }
 
-/* 每個工作階段一個容器，只有作用中的那個顯示 */
+/* 每格各有自己的 xterm 與 PTY 尺寸，點標頭可以切換輸入目標。 */
+.terminal-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--terminal-bg);
+}
+
+.terminal-pane.active {
+  border-color: var(--accent);
+}
+
+.terminal-pane[hidden] {
+  display: none;
+}
+
+.terminal-pane-title {
+  flex: none;
+  width: 100%;
+  height: 25px;
+  overflow: hidden;
+  padding: 0 9px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome);
+  color: var(--text);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.terminal-pane-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+#terminals[data-count='1'] .terminal-pane {
+  border: 0;
+}
+
+#terminals[data-count='1'] .terminal-pane-title {
+  display: none;
+}
+
+.terminal-pane-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
 .term-host {
   position: absolute;
   inset: 0;
   padding: var(--term-pad);
 }
 
-.term-host[hidden] {
+.terminal-context-menu {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 105px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--chrome);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+.terminal-context-menu[hidden] {
+  display: none;
+}
+
+.terminal-context-menu button {
+  border: 0;
+  padding: 7px 10px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.terminal-context-menu button:hover {
+  background: var(--hover);
+}
+
+.terminal-context-menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.terminal-clipboard-notice {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--chrome);
+  color: var(--text);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.terminal-clipboard-notice:empty {
   display: none;
 }
 
@@ -755,6 +907,7 @@ body {
 
 /* ---- session 清單 ---- */
 #session-panel {
+  position: relative;
   grid-column: 2;
   grid-row: 1 / span 2;
   display: flex;
@@ -762,6 +915,35 @@ body {
   min-height: 0;
   background: var(--chrome);
   border-left: 1px solid var(--border);
+}
+
+#sidebar-toggle {
+  flex: none;
+  border: 0;
+  padding: 2px 5px;
+  background: transparent;
+  color: var(--text-button);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+#sidebar-toggle:hover,
+#sidebar-toggle:focus-visible {
+  color: var(--accent);
+}
+
+#app.sidebar-collapsed #session-panel > :not(#session-panel-head) {
+  display: none;
+}
+
+#app.sidebar-collapsed #session-panel-head {
+  justify-content: center;
+  padding: 0;
+}
+
+#app.sidebar-collapsed #session-panel-head h2,
+#app.sidebar-collapsed #session-count {
+  display: none;
 }
 
 #session-panel-head,
@@ -808,6 +990,7 @@ body {
 }
 
 .session-item {
+  position: relative;
   display: grid;
   grid-template-columns: var(--item-grid);
   column-gap: var(--item-gap);
@@ -816,6 +999,37 @@ body {
   border-radius: var(--item-radius);
   background: var(--item-bg);
   cursor: pointer;
+}
+
+.session-split {
+  position: absolute;
+  top: 5px;
+  right: 27px;
+  width: 23px;
+  height: 23px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.session-split:hover,
+.session-split:focus-visible,
+.session-split[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--hover);
+}
+
+.session-split:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.session-item .session-name {
+  padding-right: 26px;
 }
 
 .session-item:hover {
@@ -2444,7 +2658,7 @@ html[data-theme='warm'] .session-item.active .session-dot {
    顏色全部走 token，所以三個主題不必各寫一份。*/
 #assistant-panel {
   position: absolute;
-  right: calc(var(--panel-width) + 12px);
+  right: calc(var(--sidebar-size, var(--panel-width)) + 12px);
   bottom: 12px;
   z-index: 20;
   display: flex;
@@ -2667,4 +2881,53 @@ html[data-theme='warm'] .session-item.active .session-dot {
 
 #assistant-input-row button[hidden] {
   display: none;
+}
+
+/* A wide sidebar leaves a narrow terminal column at the supported 900px window
+   width. Keep every toolbar action reachable without clipping the resize handle. */
+#app.toolbar-compact #toolbar {
+  gap: 3px;
+  padding-inline: 6px;
+}
+
+#app.toolbar-compact #toolbar .btn-label,
+#app.toolbar-compact #toolbar .toolbar-sep {
+  display: none;
+}
+
+#app.toolbar-compact #toolbar .toolbar-spacer {
+  min-width: 0;
+}
+
+html[data-theme='warm'] #app.toolbar-compact #toolbar {
+  --toolbar-gap: 3px;
+  --toolbar-pad-x: 6px;
+  --btn-icon-display: block;
+  --btn-pad-x: 7px;
+}
+
+@media (max-width: 1050px) {
+  #toolbar {
+    gap: 3px;
+    padding-inline: 6px;
+  }
+
+  #toolbar .btn-label {
+    display: none;
+  }
+
+  #toolbar .toolbar-sep {
+    display: none;
+  }
+
+  #toolbar .toolbar-spacer {
+    min-width: 0;
+  }
+
+  html[data-theme='warm'] #toolbar {
+    --toolbar-gap: 3px;
+    --toolbar-pad-x: 6px;
+    --btn-icon-display: block;
+    --btn-pad-x: 7px;
+  }
 }

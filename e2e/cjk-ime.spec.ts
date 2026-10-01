@@ -14,7 +14,7 @@ const shot = (window: Page, name: string) =>
   window.screenshot({ path: join(root, 'test-results', `cjk-ime-${name}.png`) });
 
 /** xterm 收 IME 事件的那個隱藏輸入區。*/
-const TERM_TEXTAREA = '.term-host:not([hidden]) .xterm-helper-textarea';
+const TERM_TEXTAREA = '.terminal-pane.active:not([hidden]) .term-host .xterm-helper-textarea';
 
 async function openWithSession(): Promise<{ app: ElectronApplication; window: Page }> {
   const { app, window } = await launchApp(userData, { MYTERMINAL_LOG_DIR: logDir });
@@ -76,7 +76,7 @@ async function imeType(
 
 test('注音組字：中間的注音符號不會送進 shell，選完字整個中文字才進去', async () => {
   const { app, window } = await openWithSession();
-  await window.locator('.term-host:not([hidden]) .xterm-screen').click();
+  await window.locator('.terminal-pane.active:not([hidden]) .term-host .xterm-screen').click();
 
   await window.keyboard.type('echo ');
   await imeType(window, TERM_TEXTAREA, ['ㄋ', 'ㄋㄧ', 'ㄋㄧˇ'], '你');
@@ -113,17 +113,17 @@ test('注音組字：中間的注音符號不會送進 shell，選完字整個�
  */
 test('組字開始時隱藏輸入區會被搬回游標那一格', async () => {
   const { app, window } = await openWithSession();
-  await window.locator('.term-host:not([hidden]) .xterm-screen').click();
+  await window.locator('.terminal-pane.active:not([hidden]) .term-host .xterm-screen').click();
 
   // 打一長串，讓游標離左上角很遠。
   await window.keyboard.type(`echo ${'A'.repeat(40)}`);
   await expect(activeRows(window)).toContainText('AAAA');
   // 游標那一格是 DOM renderer 畫出來的，等它出現再量。
-  await expect(window.locator('.term-host:not([hidden]) .xterm-cursor')).toHaveCount(1);
+  await expect(window.locator('.terminal-pane.active:not([hidden]) .term-host .xterm-cursor')).toHaveCount(1);
 
   const gap = await window.evaluate((selector) => {
     const ta = document.querySelector<HTMLTextAreaElement>(selector);
-    const cursor = document.querySelector('.term-host:not([hidden]) .xterm-cursor');
+    const cursor = document.querySelector('.terminal-pane.active:not([hidden]) .term-host .xterm-cursor');
     if (!ta || !cursor) throw new Error('找不到隱藏輸入區或游標');
 
     // 假裝重畫還在路上：輸入區停在舊座標。

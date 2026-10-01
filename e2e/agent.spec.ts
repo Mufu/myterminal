@@ -15,7 +15,7 @@ const PROMPT = '只回覆 AGENT_E2E_OK，不要做別的事';
 /** 目前顯示中的那個終端機的文字 (接手之後畫面上會同時有兩個 .xterm-rows)。*/
 const screenText = (window: Page): Promise<string> =>
   window
-    .locator('.term-host:not([hidden]) .xterm-rows')
+    .locator('.terminal-pane.active:not([hidden]) .term-host .xterm-rows')
     .innerText()
     .catch(() => '');
 

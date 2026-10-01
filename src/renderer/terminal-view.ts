@@ -7,26 +7,61 @@ import type { ThemeStore } from './theme';
 export interface TerminalHandlers {
   onInput(data: string): void;
   onResize(cols: number, rows: number): void;
+  onActivate(): void;
 }
 
 /**
  * TerminalView：一個工作階段對應一個 xterm.js Terminal。
- * 只有作用中的那個容器顯示，其餘 hidden —— 沒有分割視窗。
+ * 一個工作階段佔一格；多格同時顯示時各自量測尺寸。
  *
  * 建構時不需要 sessionId：id 要等 main 建好工作階段才會有，
  * 但終端機必須先存在才量得到 cols/rows。輸入與尺寸改變透過 handlers 回呼出去。
  * 同時實作 TerminalPort，讓工具列的 Command 不必知道 xterm.js。
  */
 export class TerminalView implements TerminalPort {
+  private readonly pane: HTMLDivElement;
+  private readonly title: HTMLButtonElement;
   private readonly host: HTMLDivElement;
   private readonly term: Terminal;
   private readonly fit = new FitAddon();
+  private readonly onResize: TerminalHandlers['onResize'];
   private readonly unsubscribeTheme: () => void;
+  private readonly observer: ResizeObserver;
+  private readonly menu: HTMLDivElement;
+  private readonly notice: HTMLDivElement;
+  private readonly dismissMenu = (event: PointerEvent): void => {
+    if (!this.menu.contains(event.target as Node)) this.menu.hidden = true;
+  };
+  private readonly dismissMenuOnEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || this.menu.hidden) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.menu.hidden = true;
+    this.focus();
+  };
 
   constructor(parent: HTMLElement, handlers: TerminalHandlers, theme: ThemeStore) {
+    this.pane = document.createElement('div');
+    this.pane.className = 'terminal-pane';
+    this.pane.hidden = true;
+    this.title = document.createElement('button');
+    this.title.type = 'button';
+    this.title.className = 'terminal-pane-title';
+    this.title.textContent = '新工作階段';
+    this.title.addEventListener('click', () => {
+      handlers.onActivate();
+      this.focus();
+    });
+    this.pane.addEventListener('pointerdown', handlers.onActivate, true);
+    // A keyboard user can Tab into a different pane without producing pointer events.
+    this.pane.addEventListener('focusin', handlers.onActivate);
+    const body = document.createElement('div');
+    body.className = 'terminal-pane-body';
     this.host = document.createElement('div');
     this.host.className = 'term-host';
-    parent.appendChild(this.host);
+    body.appendChild(this.host);
+    this.pane.append(this.title, body);
+    parent.appendChild(this.pane);
 
     this.term = new Terminal({
       fontFamily: '"Cascadia Mono", Consolas, "Microsoft JhengHei", monospace',
@@ -37,11 +72,66 @@ export class TerminalView implements TerminalPort {
       theme: THEMES[theme.get()].terminal,
     });
     this.term.loadAddon(this.fit);
-    this.term.open(this.host);
-    this.fit.fit();
-
+    this.onResize = handlers.onResize;
     this.term.onData(handlers.onInput);
-    this.term.onResize(({ cols, rows }) => handlers.onResize(cols, rows));
+    this.term.onResize(({ cols, rows }) => this.onResize(cols, rows));
+    this.term.open(this.host);
+
+    this.term.attachCustomKeyEventHandler((event) => {
+      if (event.type !== 'keydown') return true;
+      const key = event.key.toLowerCase();
+      const modifier = event.ctrlKey || event.metaKey;
+      if (modifier && key === 'c' && (event.shiftKey || this.term.hasSelection())) {
+        event.preventDefault();
+        void this.copySelection();
+        return false;
+      }
+      if ((modifier && key === 'v') || (event.shiftKey && key === 'insert')) {
+        event.preventDefault();
+        void this.pasteClipboard();
+        return false;
+      }
+      return true;
+    });
+
+    this.menu = document.createElement('div');
+    this.menu.className = 'terminal-context-menu';
+    this.menu.hidden = true;
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.textContent = '複製';
+    copy.addEventListener('click', () => {
+      this.menu.hidden = true;
+      void this.copySelection();
+    });
+    const paste = document.createElement('button');
+    paste.type = 'button';
+    paste.textContent = '貼上';
+    paste.addEventListener('click', () => {
+      this.menu.hidden = true;
+      void this.pasteClipboard();
+    });
+    this.menu.append(copy, paste);
+    this.notice = document.createElement('div');
+    this.notice.className = 'terminal-clipboard-notice';
+    this.notice.setAttribute('role', 'status');
+    this.notice.setAttribute('aria-live', 'polite');
+    body.append(this.menu, this.notice);
+    this.host.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      handlers.onActivate();
+      copy.disabled = !this.term.hasSelection();
+      const bounds = body.getBoundingClientRect();
+      const menuWidth = 110;
+      const menuHeight = 76;
+      this.menu.style.left = `${Math.max(0, Math.min(event.clientX - bounds.left, bounds.width - menuWidth))}px`;
+      this.menu.style.top = `${Math.max(0, Math.min(event.clientY - bounds.top, bounds.height - menuHeight))}px`;
+      this.menu.hidden = false;
+    });
+    document.addEventListener('pointerdown', this.dismissMenu, true);
+    document.addEventListener('keydown', this.dismissMenuOnEscape, true);
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(body);
 
     // capture：要在 xterm 自己的 compositionstart 之前跑，見 syncTextAreaToCursor()。
     this.host.addEventListener('compositionstart', () => this.syncTextAreaToCursor(), true);
@@ -61,18 +151,38 @@ export class TerminalView implements TerminalPort {
    * 真的要換焦點的時候由呼叫端自己呼叫 focus()。
    */
   show(): void {
-    this.host.hidden = false;
+    this.pane.hidden = false;
     this.resize();
   }
 
   hide(): void {
-    this.host.hidden = true;
+    this.pane.hidden = true;
+    this.menu.hidden = true;
   }
 
   /** 重新量測容器並讓 xterm 觸發 onResize 同步給 pty。*/
-  resize(): void {
-    if (this.host.hidden || this.host.clientWidth === 0) return;
+  resize(force = false): void {
+    if (this.pane.hidden || this.host.clientWidth === 0 || this.host.clientHeight === 0) return;
     this.fit.fit();
+    if (force) this.onResize(this.term.cols, this.term.rows);
+  }
+
+  setLabel(label: string): void {
+    this.title.textContent = label;
+    this.title.title = label;
+  }
+
+  setSessionId(id: string): void {
+    this.pane.dataset.sessionId = id;
+  }
+
+  setActive(active: boolean): void {
+    this.pane.classList.toggle('active', active);
+    this.title.setAttribute('aria-current', active ? 'true' : 'false');
+  }
+
+  get element(): HTMLElement {
+    return this.pane;
   }
 
   /** 目前的字元尺寸；建立工作階段時要先告訴 main。*/
@@ -95,6 +205,39 @@ export class TerminalView implements TerminalPort {
 
   focus(): void {
     this.term.focus();
+  }
+
+  private async copySelection(): Promise<void> {
+    const text = this.term.getSelection();
+    if (!text) {
+      this.focus();
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      this.showClipboardError('無法複製文字。請確認系統允許剪貼簿存取。');
+    } finally {
+      this.focus();
+    }
+  }
+
+  private async pasteClipboard(): Promise<void> {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) this.paste(text);
+    } catch {
+      this.showClipboardError('無法讀取剪貼簿。請確認系統允許剪貼簿存取。');
+    } finally {
+      this.focus();
+    }
+  }
+
+  private showClipboardError(message: string): void {
+    this.notice.textContent = message;
+    window.setTimeout(() => {
+      if (this.notice.textContent === message) this.notice.textContent = '';
+    }, 5_000);
   }
 
   /**
@@ -130,8 +273,11 @@ export class TerminalView implements TerminalPort {
   }
 
   dispose(): void {
+    this.observer.disconnect();
+    document.removeEventListener('pointerdown', this.dismissMenu, true);
+    document.removeEventListener('keydown', this.dismissMenuOnEscape, true);
     this.unsubscribeTheme();
     this.term.dispose();
-    this.host.remove();
+    this.pane.remove();
   }
 }

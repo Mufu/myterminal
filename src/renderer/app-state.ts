@@ -18,6 +18,7 @@ export class AppState {
   private listeners = new Set<Listener>();
   private _sessions: SessionInfo[] = [];
   private _activeSessionId: string | null = null;
+  private _visibleSessionIds: string[] = [];
   private _inputPanelVisible = false;
   private _profiles: SavedProfile[] = [];
   private _runs: RunState[] = [];
@@ -36,6 +37,10 @@ export class AppState {
 
   get activeSessionId(): string | null {
     return this._activeSessionId;
+  }
+
+  get visibleSessionIds(): readonly string[] {
+    return this._visibleSessionIds;
   }
 
   get inputPanelVisible(): boolean {
@@ -91,18 +96,69 @@ export class AppState {
 
   setSessions(sessions: SessionInfo[]): void {
     this._sessions = sessions;
+    const alive = new Set(sessions.map((session) => session.id));
+    this._visibleSessionIds = this._visibleSessionIds.filter(
+      (id, index, ids) => alive.has(id) && ids.indexOf(id) === index,
+    ).slice(0, 4);
     // 作用中的工作階段不見了 (或還沒選) 就改選最後一個 —— 新建的通常在最後。
     if (!sessions.some((s) => s.id === this._activeSessionId)) {
-      this._activeSessionId = sessions.at(-1)?.id ?? null;
+      this._activeSessionId = this._visibleSessionIds.at(-1) ?? sessions.at(-1)?.id ?? null;
     }
+    this.ensureActiveVisible();
     this.notify();
   }
 
   setActive(id: string): void {
-    if (id === this._activeSessionId) return;
     if (!this._sessions.some((s) => s.id === id)) return;
+    if (id === this._activeSessionId) {
+      const changed = this.ensureActiveVisible();
+      if (changed) this.notify();
+      return;
+    }
+    if (!this._visibleSessionIds.includes(id)) {
+      const slot = this._visibleSessionIds.indexOf(this._activeSessionId ?? '');
+      if (slot >= 0) this._visibleSessionIds[slot] = id;
+      else this._visibleSessionIds.push(id);
+    }
     this._activeSessionId = id;
     this.notify();
+  }
+
+  /** 把工作階段加到分割畫面；最多四格，並讓新的一格接受輸入。 */
+  addVisibleSession(id: string): void {
+    if (!this._sessions.some((s) => s.id === id)) return;
+    if (this._visibleSessionIds.includes(id)) {
+      this.setActive(id);
+      return;
+    }
+    if (this._visibleSessionIds.length >= 4) return;
+    this._visibleSessionIds.push(id);
+    this._activeSessionId = id;
+    this.notify();
+  }
+
+  /** 移出分割畫面只影響顯示，不會關掉工作階段。 */
+  removeVisibleSession(id: string): void {
+    if (!this._visibleSessionIds.includes(id) || this._visibleSessionIds.length <= 1) return;
+    this._visibleSessionIds = this._visibleSessionIds.filter((visible) => visible !== id);
+    if (this._activeSessionId === id) {
+      this._activeSessionId = this._visibleSessionIds.at(-1) ?? null;
+    }
+    this.notify();
+  }
+
+  /** Keep the active terminal in the grid while preserving the four-pane limit. */
+  private ensureActiveVisible(): boolean {
+    const id = this._activeSessionId;
+    if (!id || this._visibleSessionIds.includes(id)) return false;
+    if (this._visibleSessionIds.length < 4) {
+      this._visibleSessionIds.push(id);
+    } else {
+      // This only occurs after an external session refresh. Normal activation replaces
+      // the old active slot in setActive(), so the other visible panes stay in place.
+      this._visibleSessionIds[this._visibleSessionIds.length - 1] = id;
+    }
+    return true;
   }
 
   activeSession(): SessionInfo | null {

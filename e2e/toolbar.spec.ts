@@ -147,7 +147,7 @@ test('貼上：剪貼簿的內容送進工作階段，按 Enter 就執行', asyn
   await window.click('#btn-paste');
 
   // 貼上只是寫進 pty，還要自己按 Enter。
-  await window.locator('.term-host:not([hidden]) .xterm-screen').click();
+  await window.locator('.terminal-pane.active:not([hidden]) .term-host .xterm-screen').click();
   await window.keyboard.press('Enter');
 
   await expect(activeRows(window)).toContainText('PASTE_OK', { timeout: 20_000 });
@@ -165,7 +165,7 @@ test('貼上：多行的剪貼簿內容一次進去，按 Enter 三行都執行'
   await window.click('#btn-paste');
 
   // bracketed paste 進去的是一段多行緩衝區，還要自己按 Enter 才執行。
-  await window.locator('.term-host:not([hidden]) .xterm-screen').click();
+  await window.locator('.terminal-pane.active:not([hidden]) .term-host .xterm-screen').click();
   await window.keyboard.press('Enter');
 
   await expect.poll(() => countOn(window, 'PASTE_C'), { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
@@ -191,7 +191,7 @@ test('複製文字：在終端機選一行，按複製之後剪貼簿就是那�
 
   // 三連點選一整行：xterm 的 DOM renderer 一列就是 .xterm-rows 底下一個 div。
   const outputRow = window
-    .locator('.term-host:not([hidden]) .xterm-rows > div')
+    .locator('.terminal-pane.active:not([hidden]) .term-host .xterm-rows > div')
     .filter({ hasText: /^COPY_ME_42\s*$/ });
   await expect(outputRow).toHaveCount(1);
   await outputRow.click({ clickCount: 3 });

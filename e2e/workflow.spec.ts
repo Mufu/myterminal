@@ -53,7 +53,7 @@ const node = (window: Page, id: string) => run(window).locator(`.workflow-node[d
 /** 目前顯示中的那個終端機的文字。*/
 const screenText = (window: Page): Promise<string> =>
   window
-    .locator('.term-host:not([hidden]) .xterm-rows')
+    .locator('.terminal-pane.active:not([hidden]) .term-host .xterm-rows')
     .innerText()
     .catch(() => '');
 

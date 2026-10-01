@@ -132,7 +132,7 @@ async function selectEdge(window: Page, index: number): Promise<void> {
 /** 目前顯示中的那個終端機的文字。*/
 const screenText = (window: Page): Promise<string> =>
   window
-    .locator('.term-host:not([hidden]) .xterm-rows')
+    .locator('.terminal-pane.active:not([hidden]) .term-host .xterm-rows')
     .innerText()
     .catch(() => '');
 
@@ -460,7 +460,7 @@ test('進畫布再回終端機，PowerShell 還活著也還是滿版的', async 
     await window.click('#f-ok');
     await expect(window.locator('.xterm-rows')).toContainText('PS ', { timeout: 30_000 });
 
-    const before = await window.locator('.term-host:not([hidden])').boundingBox();
+    const before = await window.locator('.terminal-pane.active:not([hidden]) .term-host').boundingBox();
     expect(before?.width ?? 0).toBeGreaterThan(200);
 
     await window.click('#btn-workflow-edit');
@@ -470,13 +470,13 @@ test('進畫布再回終端機，PowerShell 還活著也還是滿版的', async 
     await expect(window.locator('#workflow-editor')).toBeHidden();
 
     // 尺寸回來了 (不是 0 寬)，提示字元也還看得到。
-    const after = await window.locator('.term-host:not([hidden])').boundingBox();
+    const after = await window.locator('.terminal-pane.active:not([hidden]) .term-host').boundingBox();
     expect(after?.width ?? 0).toBeGreaterThan(200);
     expect(after?.height ?? 0).toBeGreaterThan(100);
-    await expect(window.locator('.term-host:not([hidden]) .xterm-rows')).toContainText('PS ');
+    await expect(window.locator('.terminal-pane.active:not([hidden]) .term-host .xterm-rows')).toContainText('PS ');
 
     // 還打得動：輸入的那一行會帶著提示字元，所以要求輸出自己獨佔一行。
-    await window.locator('.term-host:not([hidden]) .xterm-screen').click();
+    await window.locator('.terminal-pane.active:not([hidden]) .term-host .xterm-screen').click();
     await window.keyboard.type('echo BACK_OK');
     await window.keyboard.press('Enter');
     await expect.poll(() => screenText(window), { timeout: 30_000 }).toMatch(/^BACK_OK\s*$/m);

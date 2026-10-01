@@ -17,6 +17,7 @@ myterminal 的自動測試分四層，由便宜到昂貴。前三層不需要任
 
 - 每個 spec 用自己的 `--user-data-dir`（`test-results/<spec>-user-data`，`e2e/helpers.ts` 的 `freshUserData()`），
   所以設定檔、工作流、主題、執行紀錄互不干擾，也不會碰到真正的 `%APPDATA%\myterminal`。
+- `packaged.spec.ts` 使用 `freshUserData('packaged')`，並將它明確傳給打包執行檔的 `--user-data-dir`；測 packaged app 不會讀寫使用者正式設定。
 - 紀錄檔目錄用 `MYTERMINAL_LOG_DIR` 環境變數覆蓋（`toolbar.spec.ts` 用），預設仍是 `%USERPROFILE%\myterminal-logs`。
 - Playwright 設定 `workers: 1`：一次只開一個 Electron。這台 16 GB 的機器同時跑兩個以上會不穩，
   `npm run dist` 也不要跟 e2e 同時跑。
@@ -33,7 +34,8 @@ myterminal 的自動測試分四層，由便宜到昂貴。前三層不需要任
 | 檔案 | 案例 | 開關 | 涵蓋 |
 |---|---|---|---|
 | `smoke.spec.ts` | 1 | 無 | 新連接開 PowerShell 看到提示字元 |
-| `packaged.spec.ts` | 1 | 無 | `dist/win-unpacked/myterminal.exe` 也開得出 PowerShell |
+| `packaged.spec.ts` | 1 | 無 | 使用隔離的 userData 啟動 `dist/win-unpacked/myterminal.exe` 並開出 PowerShell |
+| `split-terminal.spec.ts` | 1 | 無 | 四格上限與第五個工作階段替換、PTY 尺寸、輸入目標、剪貼簿複製／貼上／中斷、側欄與工具列尺寸及重啟保存 |
 | `sessions.spec.ts` | 6 | 無 | 多工作階段切換與命名、WSL、自訂命令與離開碼、✕ 關閉、Claude / Codex 互動 TUI 起得來（不送提示） |
 | `toolbar.spec.ts` | 8 | 無 | 輸入字多行送出、Ctrl+Enter 送出與 ↑ 叫回歷史、切工作階段的草稿與「送出後保留」、貼上、多行貼上依序執行、複製文字、紀錄檔內容與停止、清除畫面 |
 | `cjk-ime.spec.ts` | 5 | 無 | 合成的注音組字事件打進 PowerShell 與 Claude 的 TUI（中間的注音符號不會進 shell、字不重複）、「輸入字」面板的焦點不會被終端機拆走（開啟時、狀態變動時、收起來才還給終端機）、compositionstart 時隱藏輸入區被搬回游標那一格 |
@@ -51,6 +53,13 @@ myterminal 的自動測試分四層，由便宜到昂貴。前三層不需要任
 | `agent.spec.ts` | 4 | `MYTERMINAL_AGENT_E2E`（codex／opencode／muse 另需 `_CODEX`／`_OPENCODE`／`_MUSE`） | 四支 CLI 各跑一次 Agent 任務；claude／codex 還會接手。opencode 那個只要網路不要金鑰，muse 那個在開發機上跑不了（沒有 Meta 憑證） |
 | `workflow.spec.ts` | 2 | `MYTERMINAL_WORKFLOW_E2E` | 範本跑到批准後完成；重啟後仍可批准 |
 | `workflow-custom.spec.ts` | 6 | `MYTERMINAL_WORKFLOW_E2E` | 條件 + 批准退回、5 秒逾時且子行程被砍、取消、Codex 節點、角色進 CLI（節點與 Agent 任務） |
+
+## 2026-10-01（0.2.0）驗證
+
+- `npm test`：38 個測試檔、719 個單元測試通過。
+- 桌面端選定案例：18 個既有案例，以及 packaged smoke 與新增的四格分割測試，合計 20 個案例通過。這不是全套 E2E 執行結果。
+- `npx tsc --noEmit`、`npm run build` 通過。
+- Windows 發行檔由 `npm run dist` 產生；打包版啟動以隔離的 `packaged.spec.ts` 驗證。
 
 ## 2026-09-14 測試回合
 

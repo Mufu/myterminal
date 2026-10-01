@@ -14,6 +14,7 @@ import { RolePickerDialog } from './role-picker-dialog';
 import { InputPanel } from './input-panel';
 import { AssistantPanel } from './assistant-panel';
 import { Toolbar } from './toolbar';
+import { LayoutResizer } from './layout-resizer';
 import {
   NewConnectionCommand,
   ToggleInputPanelCommand,
@@ -71,11 +72,12 @@ const $ = <T extends HTMLElement>(id: string): T => {
 
 // 主題要在畫面畫出來之前就套上去，所以是第一件事。
 const themeStore = new ThemeStore();
+new LayoutResizer();
 
 const api = window.myterminal;
 const state = new AppState();
 
-/** sessionId -> TerminalView。只有作用中的那個會顯示。*/
+/** sessionId -> TerminalView。最多四個檢視會同時顯示。*/
 const terminals = new Map<string, TerminalView>();
 /**
  * 還沒認領的輸出。main 送 session:data 可能比 createSession 的回覆更早到
@@ -102,30 +104,24 @@ const clipboard: ClipboardPort = {
  */
 let pendingCreates = 0;
 
-/** 建立工作階段：先開終端機量出 cols/rows，再請 main spawn。*/
+/** 建立工作階段。先用保守的初始尺寸 spawn，拿到 id 後才掛入可見格子。 */
 async function createSession(profile: ConnectionProfile): Promise<void> {
-  let id: string | null = null;
-  const view = new TerminalView(
-    terminalsEl,
-    {
-      onInput: (data) => {
-        if (id) void api.write(id, data);
-      },
-      onResize: (cols, rows) => {
-        if (id) void api.resize(id, cols, rows);
-      },
-    },
-    themeStore,
-  );
-
-  activeTerminal()?.hide();
-  view.show();
   pendingCreates += 1;
 
   try {
-    const { cols, rows } = view.dimensions;
-    const info = await api.createSession(profile, cols, rows);
-    id = info.id;
+    // Do not insert an anonymous pane before main returns its id.  Otherwise a created
+    // event can temporarily show five panes, or claim output for the wrong create call.
+    const info = await api.createSession(profile, 80, 24);
+    const view = new TerminalView(
+      terminalsEl,
+      {
+        onInput: (data) => void api.write(info.id, data),
+        onResize: (cols, rows) => void api.resize(info.id, cols, rows),
+        onActivate: () => state.setActive(info.id),
+      },
+      themeStore,
+    );
+    view.setSessionId(info.id);
     terminals.set(info.id, view);
     const buffered = pendingData.get(info.id);
     if (buffered !== undefined) {
@@ -142,8 +138,11 @@ async function createSession(profile: ConnectionProfile): Promise<void> {
     // 在畫布上開的新連接也要看得到；畫布上沒存的東西留著，只是不顯示。
     state.showTerminal();
     syncTerminals();
+    // The pane starts hidden so it cannot become an anonymous fifth grid cell.
+    // Force one resize after it is visible; FitAddon otherwise may keep the 80x24
+    // spawn dimensions when its first measured size happens to match the new grid.
+    view.resize(true);
   } catch (error) {
-    view.dispose();
     alert(`建立工作階段失敗：${errorText(error)}`);
   } finally {
     pendingCreates -= 1;
@@ -162,9 +161,11 @@ function adoptTerminal(id: string): void {
     {
       onInput: (data) => void api.write(id, data),
       onResize: (cols, rows) => void api.resize(id, cols, rows),
+      onActivate: () => state.setActive(id),
     },
     themeStore,
   );
+  view.setSessionId(id);
   view.hide();
   terminals.set(id, view);
 
@@ -185,6 +186,8 @@ let focusedSessionId: string | null = null;
 /** 讓畫面上顯示的終端機與 AppState 一致，並清掉已關閉工作階段的檢視。*/
 function syncTerminals(): void {
   const alive = new Set(state.sessions.map((s) => s.id));
+  const visible = new Set(state.visibleSessionIds);
+  terminalsEl.dataset.count = String(visible.size);
   if (pendingCreates === 0) {
     for (const id of alive) if (!terminals.has(id)) adoptTerminal(id);
   }
@@ -194,13 +197,21 @@ function syncTerminals(): void {
       terminals.delete(id);
       continue;
     }
-    if (id === state.activeSessionId) {
+    if (visible.has(id)) {
+      view.element.style.order = String(state.visibleSessionIds.indexOf(id));
+      view.setLabel(state.sessions.find((session) => session.id === id)?.name ?? id);
+      view.setActive(id === state.activeSessionId);
       view.show();
-      if (focusedSessionId !== id) {
+      if (id === state.activeSessionId && focusedSessionId !== id && state.view === 'terminal') {
+        const focused = document.activeElement;
+        const editing = focused?.closest('#input-panel, #assistant-panel, dialog, [contenteditable="true"]') !== null;
         focusedSessionId = id;
-        view.focus();
+        if (!editing) view.focus();
       }
-    } else view.hide();
+    } else {
+      view.setActive(false);
+      view.hide();
+    }
   }
   if (state.activeSessionId === null) focusedSessionId = null;
   emptyHint.hidden = state.sessions.length > 0;
@@ -297,6 +308,8 @@ new SessionListView(
   state,
   (id) => void api.close(id),
   (session) => new TakeOverCommand((p) => void createSession(p), session).execute(),
+  (id) => state.addVisibleSession(id),
+  (id) => state.removeVisibleSession(id),
 );
 
 new ProfileListView(
@@ -508,7 +521,9 @@ api.onData(({ id, data }) => {
 });
 api.onExit(({ id }) => terminals.get(id)?.write('\r\n\x1b[33m[工作階段已結束]\x1b[0m\r\n'));
 
-window.addEventListener('resize', () => activeTerminal()?.resize());
+window.addEventListener('resize', () => {
+  for (const id of state.visibleSessionIds) terminals.get(id)?.resize();
+});
 
 void api.list().then((sessions) => state.setSessions(sessions));
 void api.listProfiles().then((profiles) => state.setProfiles(profiles));

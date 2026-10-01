@@ -1,9 +1,11 @@
 import { test, expect, _electron as electron } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { freshUserData } from './helpers';
 
 const root = join(__dirname, '..');
 const exePath = join(root, 'dist', 'win-unpacked', 'myterminal.exe');
+const userData = freshUserData('packaged');
 
 /**
  * 跟 smoke.spec.ts 同一套流程，但跑的是 electron-builder 打包出來的執行檔。
@@ -12,7 +14,7 @@ const exePath = join(root, 'dist', 'win-unpacked', 'myterminal.exe');
 test('打包後的執行檔也能開出 PowerShell', async () => {
   test.skip(!existsSync(exePath), 'run npm run dist first');
 
-  const app = await electron.launch({ executablePath: exePath });
+  const app = await electron.launch({ executablePath: exePath, args: [`--user-data-dir=${userData}`] });
   const window = await app.firstWindow();
   await window.waitForLoadState('domcontentloaded');
 
