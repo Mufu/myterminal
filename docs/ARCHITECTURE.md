@@ -1,6 +1,6 @@
 # 架構
 
-介面：[`UI.png`](UI.png)
+[介面截圖](images/UI.png)
 
 ## 分層
 

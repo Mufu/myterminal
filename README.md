@@ -1,12 +1,31 @@
 # myterminal
 
-一個 Windows 桌面終端機管理員：在同一個視窗裡管理多個工作階段
-（PowerShell、WSL、SSH、以及跑 `claude` / `codex` / `muse` / `opencode` CLI 的 shell）。
+這個專案提供兩個 Windows 桌面程式，各自可獨立啟動。
 
-介面見 [`docs/UI.png`](docs/UI.png)：
-深色工作台風格，上方工具列、中間終端機、右側工作階段清單。中央可同時顯示最多四個終端機。
+| 程式 | 用途 | 開發啟動 |
+| --- | --- | --- |
+| myterminal | 管理 PowerShell、SSH、Claude、Codex、Muse 和 OpenCode 工作階段 | `npm run dev` |
+| myterminal 工作流 | 編輯畫布、執行工作流、查看節點輸出及接手 | `npm run dev:workflow` |
 
-![介面](docs/UI.png)
+工作流程式第一次啟動時，會從 `%APPDATA%\myterminal` 複製既有工作流、執行紀錄、接續資料及 CLI 和角色設定。後續使用各自的資料目錄，工作流存放在 `%APPDATA%\myterminal-workflow`。
+
+介面採用深色工作台風格，上方是工具列，中間可同時顯示最多四個終端機，右側是工作階段清單。
+
+![介面](docs/images/UI.png)
+
+## 本機目錄
+
+| 位置 | 內容 |
+| --- | --- |
+| `src/` | Terminal 和工作流程式的原始碼 |
+| `docs/` | 操作手冊、架構與測試文件 |
+| `docs/images/` | 文件使用的畫面截圖 |
+| `dist/terminal/win-unpacked/myterminal.exe` | Terminal 免安裝目錄版 |
+| `dist/workflow/win-unpacked/myterminal-workflow.exe` | 工作流免安裝目錄版 |
+| `references/` | 本機參考資料 |
+| `test/`、`e2e/` | 單元測試與桌面測試 |
+
+開啟目錄版時，請把執行檔和同資料夾的程式檔一起保留。
 
 ## 下載
 
@@ -18,24 +37,29 @@
 
 | 按鈕 | 行為 |
 | --- | --- |
-| 新連接 | 開啟新連接對話框，建立工作階段 |
+| 開啟終端 | 直接選 PowerShell、Claude 或 Codex。「更多」可開 Muse、OpenCode、SSH、Agent 任務和自訂命令 |
+| 進階連接 | 設定工作目錄、啟動指令，或儲存連線 |
 | 輸入字 | 開關終端機下方的多行輸入區（用來寫給 Claude / Codex 的長訊息）。「送出」把整段內容走**終端機的貼上路徑**送進去，再補一個 Enter：多行是一整段進去的，PowerShell 收到的是一段多行緩衝區（那個 Enter 一次把它們都執行），Claude / Codex 的 TUI 收到的是一段多行提示。還有：**Ctrl+Enter 送出**（單獨的 Enter 是換行）、**↑ ↓ 叫回送出過的內容**、**每個工作階段各自的草稿**、**「送出後保留」**，見下面的[輸入字面板](#輸入字面板) |
 | 複製文字 | 複製終端機中選取的文字 |
 | 貼上 | 把剪貼簿內容用終端機的貼上路徑送進作用中的工作階段（換行歸一化、對方支援的話加上 bracketed paste 標記），貼完自己按 Enter 才執行 |
 | 紀錄 | 開關輸出紀錄，記錄中按鈕會變紅並顯示「紀錄中」。已結束的工作階段不會再有輸出，所以這顆按鈕是灰的 |
+| 終端字級 | 10–16 px，預設 14 px。所有終端共用，重開後沿用 |
 | 主題 | 下拉選單，切換深色／淺色／暖色，見下面的「主題」 |
 | ✨ 助理 | 開關右下角那一格助理，問它 myterminal 怎麼用，見下面的[助理](#助理) |
 | 清除畫面 | 清空目前的終端機 |
 
 視窗最小是 900×560。右側欄左緣可拖曳調整寬度，標題列的按鈕可收合側欄；工具列下緣可拖曳調整高度。這些尺寸會記住，窄視窗會將工具列收成圖示以保留按鈕可用性。
 
+從「開啟終端」啟動時，有空位就加入一格。三格時可以直接在空白處按「＋ 開啟第四格」。四格已滿時，可選「在目前格開啟」或「在背景開啟」。被移出畫面的工作階段仍在側欄，可以切回。
+
+「進階連接」會顯示完整的啟動目錄。Windows 工作目錄可以用「瀏覽…」選擇。終端機內拖曳反白後，按右鍵即可複製選取的文字或貼上剪貼簿內容。
+
 右側 session 清單每一列是一個工作階段：名稱、類型標籤、執行中／已結束狀態、⊞ 加入分割、✕ 關閉。按 ⊞ 可讓最多四個工作階段同時顯示；按已加入列的 ▣ 可把它移出畫面而不結束工作階段。點未顯示的列會替換目前作用中的格子，其餘格子保持原位。
 
-[四格分割畫面](docs/UI-split.png)
+[四格分割畫面](docs/images/UI-split.png)
 沒有自己取名字的話名稱是自動編的，而且**每種型別各自編號**（`PowerShell 1`、
-`WSL 1`、`PowerShell 2`）；取了名字的不佔號碼。
-點擊該列即可切換作用中的終端機；直接點終端機格子或用 Tab 進入格子也會切換工具列與「輸入字」的目標。終端機內可用右鍵選單複製／貼上、Ctrl+Shift+C 複製選取文字、Ctrl+V 或 Shift+Insert 貼上；有選取文字時 Ctrl+C 複製，沒有選取時仍送出中斷。清單下方是「已儲存連線」與「工作流」，見下面的
-[已儲存連線](#已儲存連線)與[工作流](#工作流)。面板最下面一行是四支 CLI 現在的
+`SSH 1`、`PowerShell 2`）；取了名字的不佔號碼。
+點擊該列即可切換作用中的終端機；直接點終端機格子或用 Tab 進入格子也會切換工具列與「輸入字」的目標。終端機內可用右鍵選單複製／貼上、Ctrl+Shift+C 複製選取文字、Ctrl+V 或 Shift+Insert 貼上；有選取文字時 Ctrl+C 複製，沒有選取時仍送出中斷。清單下方是「已儲存連線」。面板最下面一行是四支 CLI 現在的
 登入方式（例如 `Claude · Max 訂閱`、`Codex · ChatGPT 訂閱`），app 啟動時問一次；
 點那一行（或右邊的 ⚙）會打開「CLI 設定」，見下面的 [CLI 設定](#cli-設定)。
 
@@ -73,9 +97,9 @@
 | 淺色 | Fluent 風格的淺灰視窗，終端機縮成一張有外框的深色卡片 |
 | 暖色 | 暖炭底 + 琥珀色，零圓角、只有髮絲線，工具列是純文字 |
 
-![淺色](docs/UI-light.png)
+![淺色](docs/images/UI-light.png)
 
-![暖色](docs/UI-warm.png)
+![暖色](docs/images/UI-warm.png)
 
 暖色的設計稿原本用 IBM Plex，但 renderer 的 CSP 是 `default-src 'self'`
 而且離線也要能用，所以不載入 Google Fonts，改用系統字型
@@ -84,7 +108,7 @@
 
 ## 助理
 
-工具列右邊的 **✨「助理」** 開關右下角那一格。問它「怎麼開 WSL 工作階段？」
+工具列右邊的 **✨「助理」** 開關右下角那一格。問它「怎麼開 PowerShell 工作階段？」
 「工作流怎麼批准？」「角色庫怎麼設定？」，它用繁體中文、編號步驟回答，
 提到的按鈕與欄位跟畫面上的字一致。
 
@@ -124,8 +148,8 @@
 | 修改 | **沒有編輯畫面**：刪掉再存一次就好，存同名的會直接覆蓋原本那筆 |
 
 存的就是對話框裡填的東西：類型、名稱、工作目錄，加上該類型自己的欄位
-（SSH 的主機／連接埠／使用者、WSL 的發行版、Claude / Codex 的基礎 shell
-與啟動指令、自訂命令的執行檔與參數）。**不會存密碼**——SSH 一樣是
+（SSH 的主機／連接埠／使用者、Claude / Codex 的啟動指令、
+自訂命令的執行檔與參數）。**不會存密碼**——SSH 一樣是
 `plink.exe` 在終端機裡問你。
 
 檔案是 `%APPDATA%\myterminal\profiles.json`（Electron 的 userData 目錄），
@@ -254,7 +278,7 @@ You are **Code Reviewer**, an expert who provides thorough, constructive code re
 ## 工作流
 
 把「跑一次 agent」串成「跑一串 agent，中間可以分支、可以問人」。
-右側清單最下面那一段就是它：按「執行工作流」選一個工作流、填任務與工作目錄就開始跑。
+開啟獨立的 myterminal 工作流程式進入畫布。從右側點「執行工作流」，選一個工作流、填任務與工作目錄，再按「開始」。
 **要填什麼是那份工作流自己決定的**——執行對話框的欄位照著它宣告的啟動參數長出來，
 沒宣告就是一直以來的「任務」與「工作目錄」那兩個。
 
@@ -270,7 +294,7 @@ JSON schema、節點型別、怎麼加一種新節點，見
 （claude／codex）、角色與提示；**沒選任何節點時，那個面板就是這份工作流的「啟動參數」**——
 加一個參數（名稱、標籤、單行／多行／目錄、必填、預設、提示），提示裡就用
 `{{params.<名稱>}}` 取用，執行對話框也會多出那個欄位。按「儲存」就是一份跟內建範本同格式的自訂工作流
-（存進 `%APPDATA%\myterminal\workflows.json`），「儲存並執行」則是存完直接開
+（存進 `%APPDATA%\myterminal-workflow\workflows.json`），「儲存並執行」則是存完直接開
 執行對話框。用法與規則見 [`docs/WORKFLOW.md`](docs/WORKFLOW.md) 的「畫布編輯器」。
 
 畫布也是**監看畫面**：載入的那份工作流有執行時，每張節點卡片上就會寫著它的狀態
@@ -283,17 +307,17 @@ JSON schema、節點型別、怎麼加一種新節點，見
 [`docs/WORKFLOW.md`](docs/WORKFLOW.md) 的「畫布上的執行檢視」。
 
 畫布上的 agent 節點還有一組**「手動操作」**，給「想自己下 prompt」的時候用：
-**「開終端機」**用那個節點的工作目錄開一個互動式 PowerShell／WSL（屬性面板可以選），
+**「開終端機」**用那個節點的工作目錄開一個互動式終端，預設是 PowerShell，
 **「開終端機並啟動 Claude／Codex／Muse／OpenCode」**會再把那支 CLI 叫起來，
 並把代好的提示**填進「輸入字」面板**等你看過再按「送出」（節點跑過的話還會接續它那段對話），
 **「複製提示」**則只是把提示放進剪貼簿。提示裡的 `{{params.<名稱>}}` 用最近
 那一次執行的參數代進去，代不出來的原樣留著；工作目錄代不出來時會先問一次。
 細節見 [`docs/WORKFLOW.md`](docs/WORKFLOW.md) 的「手動操作」。
 
-![畫布編輯器](docs/UI-editor.png)
+![畫布編輯器](docs/images/UI-editor.png)
 
 內建範本**八份**（自己存的工作流放在
-`%APPDATA%\myterminal\workflows.json`，跟範本同一種格式，見
+`%APPDATA%\myterminal-workflow\workflows.json`，跟範本同一種格式，見
 [`docs/WORKFLOW.md`](docs/WORKFLOW.md) 的「自訂工作流的儲存」）。
 執行對話框選到哪一個，下面就寫那一句說明：
 
@@ -348,7 +372,7 @@ agent 節點可以指定**角色**（產品經理／架構師／工程師／測�
 - **每個節點有逾時**，預設 600 秒，超過就取消那次 CLI 執行，節點算失敗。
 - **迴圈有上限**：「修正」最多三次，用完就結束並把執行標成失敗。
 - **批准可以放著**：等待批准的執行存在 LangGraph 的 checkpoint 檔
-  （`%APPDATA%\myterminal\workflow-runs\<執行 id>.json`），
+  （`%APPDATA%\myterminal-workflow\workflow-runs\<執行 id>.json`），
   **關掉 app 再開，那筆執行還在清單上，按「批准」就繼續跑**（已實測）。
   反過來，關掉 app 時還在「執行中」的接不回去（CLI 行程已經沒了），會標成失敗。
 - **工作目錄是必填的**：這個範本的 agent 真的會改檔案，不能讓它掉進家目錄。
@@ -416,9 +440,8 @@ agent 節點可以指定**角色**（產品經理／架構師／工程師／測�
 | 類型 | 實際執行 |
 | --- | --- |
 | PowerShell | `powershell.exe -NoLogo` |
-| WSL | `wsl.exe`（可指定發行版與 `--cd` 目錄） |
 | SSH (plink) | `plink.exe -ssh -no-antispoof -P <port> <user>@<host>`，見下面的「SSH 連線」 |
-| Claude | 基礎 shell（PowerShell 或 WSL）開起來後送出 `claude` |
+| Claude | PowerShell 開起來後送出 `claude` |
 | Codex | 基礎 shell 開起來後送出 `codex` |
 | Muse | 基礎 shell 開起來後送出 `muse`（Meta Muse Code） |
 | OpenCode | 基礎 shell 開起來後送出 `opencode`；「CLI 設定」裡填了型號就是 `opencode -m <供應商>/<型號>` |
@@ -499,7 +522,6 @@ wsl.exe -u root -e bash scripts/wsl-sshd-teardown.sh --purge    # 連 openssh-se
 - Windows 10 / 11
 - Node.js 20 以上（開發用；本專案在 Node 24 上開發）
 - 依你要用的類型另外需要：
-  - WSL：已安裝的發行版
   - SSH：[PuTTY](https://www.putty.org/) 的 `plink.exe`
     （會找 `C:\Program Files\PuTTY\plink.exe`，找不到就改走 PATH）
   - Claude / Codex：`claude` 或 `codex` 要在 PATH 上
@@ -526,7 +548,8 @@ npm run test:coverage # 單元測試覆蓋率（v8），報告在 coverage/
 npm run e2e:ssh  # SSH 端到端測試，要先開好本機 sshd，見「本機 SSH 測試環境」
 npm run e2e:agent # Agent 任務端到端測試，會真的呼叫 CLI（要登入；訂閱帳號只用額度）
 npm run e2e:workflow # 工作流範本端到端測試，會真的呼叫 claude（要登入；訂閱帳號只用額度）
-npm run dist     # 打包成 Windows 執行檔（electron-builder）
+npm run dist     # 打包 Terminal 到 dist/terminal/
+npm run dist:workflow # 打包工作流程式到 dist/workflow/
 ```
 
 測試分層、隔離原則、各 spec 涵蓋什麼，以及 2026-09-14 測試回合找到並修掉的問題，見 [`docs/TESTING.md`](docs/TESTING.md)。
@@ -535,16 +558,17 @@ npm run dist     # 打包成 Windows 執行檔（electron-builder）
 
 ```bash
 npm run dist
+npm run dist:workflow
 ```
 
-先跑 `electron-vite build`，再交給 `electron-builder --win`，產物都在 `dist/`：
+打包會先建置 Electron，再產生 Windows 檔案。Terminal 放在 `dist/terminal/`，工作流放在 `dist/workflow/`。下表以 Terminal 的檔名為例。
 
 | 檔案 | 每次啟動要等 | 說明 |
 | --- | --- | --- |
 | `myterminal-<版本>-win.zip` | 約 3～4 秒 | 解壓一次到任何資料夾，之後跑裡面的 `myterminal.exe`。不必安裝，也沒有每次啟動的解壓等待 |
 | `myterminal-<版本>-setup.exe` | 幾乎不用等 | NSIS 安裝檔，安裝到目前使用者（不需要系統管理員），會建立桌面與開始功能表捷徑，並可從「應用程式與功能」移除 |
 | `myterminal-<版本>-portable.exe` | **約 40 秒** | 免安裝單檔，雙擊就跑；代價是每次啟動都要重新解壓約 250 MB（見下面） |
-| `dist/win-unpacked/` | 約 3～4 秒 | 未壓縮的目錄版，開發時最方便直接測（zip 裝的就是這個目錄） |
+| `dist/terminal/win-unpacked/` | 約 3～4 秒 | 未壓縮的目錄版，開發時最方便直接測（zip 裝的就是這個目錄） |
 
 打包設定在 [`electron-builder.yml`](electron-builder.yml)。`dist/` 已經在 `.gitignore` 裡，不要 commit 產物。
 
@@ -568,7 +592,7 @@ npm run dist
 三個節點接起來、儲存，再確認執行對話框的「自訂」分組看得到它。它不呼叫任何 CLI，
 所以不花錢，跟冒煙測試一樣屬於預設的 `npm run e2e`（截圖在 `test-results/editor.png`）。
 
-`e2e/packaged.spec.ts` 會用 `dist/win-unpacked/myterminal.exe` 重跑一次冒煙測試，
+`e2e/packaged.spec.ts` 會用 `dist/terminal/win-unpacked/myterminal.exe` 重跑一次冒煙測試，
 確認 asar 外面的 node-pty 真的能開出 PowerShell；沒有打包過的話這個測試會自動 skip。
 
 ## 怎麼加一種新的工作階段類型

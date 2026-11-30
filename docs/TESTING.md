@@ -6,7 +6,7 @@ myterminal 的自動測試分四層，由便宜到昂貴。前三層不需要任
 | 層 | 工具 | 跑什麼 | 指令 | 前置 |
 |---|---|---|---|---|
 | 1 單元 | Vitest（`environment: node`） | 邏輯層：SessionManager、ShellFactory、GraphCompiler、各 Store、畫布模型與手動操作的純函式、Command、驗證函式 | `npm test`、`npm run test:coverage` | 無 |
-| 2 功能 e2e | Playwright `_electron` | 真的啟動 app 操作 UI：工作階段、工具列、對話框、畫布、主題、穩定性、打包版 | `npm run e2e` | 已 `npm run dist`（`packaged.spec` 用 `dist/win-unpacked`） |
+| 2 功能 e2e | Playwright `_electron` | 真的啟動 app 操作 UI：工作階段、工具列、對話框、畫布、主題、穩定性、打包版 | `npm run e2e` | 已 `npm run dist`（`packaged.spec` 用 `dist/terminal/win-unpacked`） |
 | 3 環境 e2e | Playwright | SSH 登入、執行指令、離線 | `npm run e2e:ssh` | 本機 WSL sshd，見 README「本機 SSH 測試環境」 |
 | 4 真實 CLI e2e | Playwright | Agent 任務、工作流範本、自訂工作流（條件 / 退回 / 逾時 / 取消 / Codex / 角色）、助理真的問兩句 | `npm run e2e:agent`、`npm run e2e:workflow`、`MYTERMINAL_WORKFLOW_E2E=1 npx playwright test e2e/workflow-custom.spec.ts`、`MYTERMINAL_ASSISTANT_E2E=1 npx playwright test e2e/assistant.spec.ts` | 已登入的 `claude`、`codex` |
 
@@ -34,7 +34,7 @@ myterminal 的自動測試分四層，由便宜到昂貴。前三層不需要任
 | 檔案 | 案例 | 開關 | 涵蓋 |
 |---|---|---|---|
 | `smoke.spec.ts` | 1 | 無 | 新連接開 PowerShell 看到提示字元 |
-| `packaged.spec.ts` | 1 | 無 | 使用隔離的 userData 啟動 `dist/win-unpacked/myterminal.exe` 並開出 PowerShell |
+| `packaged.spec.ts` | 1 | 無 | 使用隔離的 userData 啟動 `dist/terminal/win-unpacked/myterminal.exe` 並開出 PowerShell |
 | `split-terminal.spec.ts` | 1 | 無 | 四格上限與第五個工作階段替換、PTY 尺寸、輸入目標、剪貼簿複製／貼上／中斷、側欄與工具列尺寸及重啟保存 |
 | `sessions.spec.ts` | 6 | 無 | 多工作階段切換與命名、WSL、自訂命令與離開碼、✕ 關閉、Claude / Codex 互動 TUI 起得來（不送提示） |
 | `toolbar.spec.ts` | 8 | 無 | 輸入字多行送出、Ctrl+Enter 送出與 ↑ 叫回歷史、切工作階段的草稿與「送出後保留」、貼上、多行貼上依序執行、複製文字、紀錄檔內容與停止、清除畫面 |

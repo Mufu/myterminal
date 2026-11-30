@@ -2,6 +2,12 @@
 
 把「跑一次 agent」串成「跑一串 agent，中間可以分支、可以問人」。
 
+工作流程式可用 `npm run dev:workflow` 獨立啟動，Windows 建置使用 `npm run dist:workflow`。首次啟動會匯入舊版資料，之後使用 `%APPDATA%\myterminal-workflow`。畫布上的節點輸出與接手操作會在工作流程式內開啟終端。
+
+雙擊節點方框可開啟設定視窗。雙擊「開始」後，可填完整的根目錄或使用「瀏覽…」選擇資料夾。新工作流預設以 `{{params.cwd}}` 在每次執行時指定根目錄。
+
+Agent 的工作目錄留空時使用根目錄。填相對路徑（例如 `packages/app`）會從根目錄往下找。以完整路徑指定時，也須位於根目錄內。執行時會檢查目錄連結解析後的位置。既有工作流可以從「開始」節點補設根目錄。
+
 **每一個工作流都跑在 LangGraph 上**（`@langchain/langgraph`）。這裡沒有自己寫的
 排程器：`GraphCompiler` 把一份 JSON 定義編譯成真的 `StateGraph`，節點之間怎麼走、
 狀態怎麼合併、中斷之後怎麼接回去，全部是 LangGraph 的工作。
@@ -39,7 +45,7 @@ type WorkflowNode = {
   type: 'start' | 'end' | 'agent' | 'condition' | 'approval';
   label: string;              // 畫面上與畫布上顯示的名字
   position: { x: number; y: number };   // 畫布上的位置
-  config: ...;                // 依 type 而定，start / end 沒有 config
+  config?: ...;               // 依 type 而定，舊版 start 可省略，end 無設定
 };
 
 type WorkflowEdge = {
@@ -53,7 +59,7 @@ type WorkflowEdge = {
 
 | type | config | 出口 (port) |
 | --- | --- | --- |
-| `start` | — | 一條沒有名字的連線 |
+| `start` | `{ rootDir }` | 一條沒有名字的連線 |
 | `end` | — | 沒有出口 |
 | `agent` | `{ kind, prompt, cwd?, permission?, role?, resumeFrom?, maxAttempts?, timeoutSec? }` | `ok` / `fail` |
 | `condition` | `{ source, rule }` | `yes` / `no` |
@@ -65,7 +71,7 @@ type WorkflowEdge = {
 | --- | --- |
 | `kind` | 四支 CLI 之一，走的是 Agent 任務那條既有的 `IAgentRunner`（見下面的表） |
 | `prompt` | 樣板，見下面的「樣板」 |
-| `cwd` | 也吃樣板；不能留空（驗證會擋），而且執行前會檢查代入後的目錄真的存在 |
+| `cwd` | 支援樣板。有根目錄的工作流可留空以繼承根目錄，或填相對子目錄。執行節點時會檢查目錄存在及所在位置 |
 | `permission` | `readonly` / `edit` / `full`（見下表）。省略就是 `readonly` |
 | `role` | 角色 id，見下面的「角色」。省略就沒有前置指示 |
 | `resumeFrom` | 某個節點的 id：用那個節點的 CLI session 接續對話（見下表的「接續」） |
@@ -360,7 +366,7 @@ renderer 傳的是 `AppState.roles`，main 傳的是 `RoleService.registry()`。
 內建範本寫死在 `templates.ts`，使用者自己的工作流存成一份 JSON：
 
 ```
-%APPDATA%\myterminal\workflows.json
+%APPDATA%\myterminal-workflow\workflows.json
 ```
 
 就是一個 `WorkflowDefinition` 陣列，**跟範本同一種格式**，手動編輯也可以
@@ -404,7 +410,7 @@ renderer 傳的是 `AppState.roles`，main 傳的是 `RoleService.registry()`。
 
 | 區塊 | 內容 |
 | --- | --- |
-| 上方那一條 | 「← 回終端機」、工作流下拉（＋新工作流／內建／自訂）、名稱、調色盤、刪除、儲存、儲存並執行 |
+| 上方那一條 | 「查看終端輸出」、工作流下拉（＋新工作流／內建／自訂）、名稱、調色盤、刪除、儲存、儲存並執行 |
 | 中間 | 畫布：節點卡片與連線。按著空白處拖曳可以平移 |
 | 右側 | 屬性面板：選到的節點（或連線）的設定 |
 | 上方那一條下面 | 驗證與儲存的錯誤，一行一條；沒有錯誤時不出現 |
@@ -442,7 +448,7 @@ renderer 傳的是 `AppState.roles`，main 傳的是 `RoleService.registry()`。
 
 - **內建範本存的是副本**：載入的是內建範本時，儲存會自動換一個新 id 並在名字後面加
   「 (副本)」，接下來編輯的就是那份副本 —— 範本永遠不會被蓋掉（main 那邊本來就不讓覆蓋）。
-- 存進 `%APPDATA%\myterminal\workflows.json`，跟手寫的自訂工作流同一個檔案、同一種格式，
+- 存進 `%APPDATA%\myterminal-workflow\workflows.json`，跟手寫的自訂工作流同一個檔案、同一種格式，
   細節見上面的[自訂工作流的儲存](#自訂工作流的儲存)。
 - 存完「刪除」才會亮（只有自訂工作流刪得掉），而且執行對話框的「自訂」分組馬上看得到它。
 - **「儲存並執行」**＝存起來 + 打開執行對話框並預選這一個。
@@ -601,7 +607,7 @@ CLI 回報的 `total_cost_usd` **不一定是錢**：用訂閱登入（claude.ai
 `new Command({ resume: { approved } })` 再 `invoke` 一次，圖從中斷的地方接下去。
 
 Checkpointer 是 `JsonFileSaver`：一個執行一個檔案，
-`%APPDATA%\myterminal\workflow-runs\<runId>.json`。因為它是檔案，
+`%APPDATA%\myterminal-workflow\workflow-runs\<runId>.json`。因為它是檔案，
 **app 關掉再開，等待批准的執行還在，按批准就繼續跑**。
 執行清單的摘要另外存在 `workflow-runs.json`（定義與參數也一起存，重開之後才重編得出圖）。
 
