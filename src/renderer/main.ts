@@ -1,15 +1,15 @@
 import '@xterm/xterm/css/xterm.css';
 import './styles.css';
 
-import { AppState } from './app-state';
-import { TerminalView } from './terminal-view';
+import { AppState, MAX_VISIBLE_TERMINALS } from './app-state';
+import type { TerminalPlacement } from './app-state';
+import { DEFAULT_TERMINAL_FONT_SIZE, TerminalView } from './terminal-view';
 import { SessionListView } from './session-list-view';
 import { ProfileListView } from './profile-list-view';
-import { WorkflowListView } from './workflow-list-view';
 import { CliStatusView } from './cli-status-view';
 import { NewConnectionDialog } from './new-connection-dialog';
-import { CliSettingsDialog } from './cli-settings-dialog';
-import { WorkflowRunDialog } from './workflow-run-dialog';
+import type { NewConnectionType } from './new-connection-dialog';
+import { CliSettingsDialog, cliCanOpen } from './cli-settings-dialog';
 import { RolePickerDialog } from './role-picker-dialog';
 import { InputPanel } from './input-panel';
 import { AssistantPanel } from './assistant-panel';
@@ -27,18 +27,6 @@ import {
   ConnectFromProfileCommand,
   RemoveProfileCommand,
   TakeOverCommand,
-  StartWorkflowCommand,
-  ResumeWorkflowCommand,
-  CancelWorkflowCommand,
-  SelectSessionCommand,
-  OpenNodeShellCommand,
-  OpenNodeCliCommand,
-  CopyNodePromptCommand,
-  OpenEditorCommand,
-  CloseEditorCommand,
-  SaveWorkflowCommand,
-  DeleteWorkflowCommand,
-  SaveAndRunWorkflowCommand,
   OpenCliSettingsCommand,
   RefreshCliAuthCommand,
   ToggleAssistantCommand,
@@ -47,22 +35,11 @@ import {
   CancelAssistantCommand,
   errorText,
 } from './commands';
-import { WorkflowEditorModel } from './workflow-editor-model';
-import { WorkflowEditorView } from './workflow-editor-view';
-import { CwdPromptDialog } from './cwd-prompt-dialog';
-import type { AgentNode } from './node-shell';
-import {
-  cliSessionName,
-  nodeShell,
-  renderNodePrompt,
-  resolveNodeCwd,
-  shellSessionName,
-} from './node-shell';
-import { latestRunFor } from './workflow-run-view';
 import { ThemeStore } from './theme';
 import type { ClipboardPort, ConfirmPort } from './ports';
+import { isCliType, TYPE_LABELS } from '../shared/profile';
 import type { ConnectionProfile, SavedProfile } from '../shared/profile';
-import type { RunState, WorkflowInfo } from '../shared/workflow';
+import type { CliId } from '../shared/cli-auth';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -75,6 +52,9 @@ const themeStore = new ThemeStore();
 new LayoutResizer();
 
 const api = window.myterminal;
+const isWorkflow = api.appKind === 'workflow';
+document.documentElement.dataset.app = api.appKind;
+if (isWorkflow) document.title = 'myterminal 工作流';
 const state = new AppState();
 
 /** sessionId -> TerminalView。最多四個檢視會同時顯示。*/
@@ -86,15 +66,27 @@ const terminals = new Map<string, TerminalView>();
 const pendingData = new Map<string, string>();
 const terminalsEl = $<HTMLDivElement>('terminals');
 const emptyHint = $<HTMLDivElement>('empty-hint');
-const terminalArea = $<HTMLElement>('terminal-area');
-const editorEl = $<HTMLElement>('workflow-editor');
+const addPane = $<HTMLButtonElement>('btn-add-pane');
+const launchFeedback = $<HTMLElement>('launch-feedback');
+const continueCliLaunch = $<HTMLButtonElement>('continue-cli-launch');
+const fontSizeSelect = $<HTMLSelectElement>('terminal-font-size');
+const fontSizeKey = 'myterminal.terminalFontSize';
+const savedFontSize = localStorage.getItem(fontSizeKey) ?? '';
+fontSizeSelect.value = Array.from(fontSizeSelect.options).some((option) => option.value === savedFontSize)
+  ? savedFontSize : String(DEFAULT_TERMINAL_FONT_SIZE);
+fontSizeSelect.addEventListener('change', () => {
+  const size = Number(fontSizeSelect.value);
+  if (!Number.isInteger(size) || size < 10 || size > 16) return;
+  localStorage.setItem(fontSizeKey, String(size));
+  for (const view of terminals.values()) view.setFontSize(size);
+});
 
 const activeTerminal = (): TerminalView | null =>
   state.activeSessionId ? (terminals.get(state.activeSessionId) ?? null) : null;
 
 const clipboard: ClipboardPort = {
-  readText: () => navigator.clipboard.readText(),
-  writeText: (text) => navigator.clipboard.writeText(text),
+  readText: () => api.readClipboardText(),
+  writeText: (text) => api.writeClipboardText(text),
 };
 
 /**
@@ -103,40 +95,40 @@ const clipboard: ClipboardPort = {
  * 工作階段，補下去會變成同一個 id 兩個檢視。
  */
 let pendingCreates = 0;
+const pendingPlacements = new Map<string, string>();
+
+function syncLaunchFeedback(): void {
+  launchFeedback.hidden = pendingPlacements.size === 0;
+  launchFeedback.textContent = [...pendingPlacements.values()].join(' · ');
+}
 
 /** 建立工作階段。先用保守的初始尺寸 spawn，拿到 id 後才掛入可見格子。 */
-async function createSession(profile: ConnectionProfile): Promise<void> {
+async function createSession(profile: ConnectionProfile, placement?: TerminalPlacement): Promise<void> {
+  const target = typeof placement === 'object' ? placement.replace : placement;
+  if (target && pendingPlacements.has(target)) return;
+  if (target) {
+    const name = state.sessions.find((session) => session.id === target)?.name;
+    const destination = name ? `（${name}）` : target === 'background' ? '（背景）' : '';
+    pendingPlacements.set(target, `正在開啟 ${TYPE_LABELS[profile.type]}${destination}…`);
+    syncLaunchFeedback();
+  }
   pendingCreates += 1;
 
   try {
     // Do not insert an anonymous pane before main returns its id.  Otherwise a created
     // event can temporarily show five panes, or claim output for the wrong create call.
     const info = await api.createSession(profile, 80, 24);
-    const view = new TerminalView(
-      terminalsEl,
-      {
-        onInput: (data) => void api.write(info.id, data),
-        onResize: (cols, rows) => void api.resize(info.id, cols, rows),
-        onActivate: () => state.setActive(info.id),
-      },
-      themeStore,
-    );
-    view.setSessionId(info.id);
-    terminals.set(info.id, view);
-    const buffered = pendingData.get(info.id);
-    if (buffered !== undefined) {
-      view.write(buffered);
-      pendingData.delete(info.id);
-    }
+    const view = adoptTerminal(info.id);
     // main 的 created 事件「通常」比 invoke 的回覆更早到，但兩者走不同的 IPC 佇列，
     // 順序沒有保證。反過來的時候 state.sessions 還看不到這個 id，
     // 下面的 syncTerminals() 就會把剛建好的 view 當成殘留的清掉 (畫面一片空白)。
     if (!state.sessions.some((s) => s.id === info.id)) {
-      state.setSessions([...state.sessions, info]);
+      state.setSessions([...state.sessions, info], !placement);
     }
-    state.setActive(info.id);
+    if (placement) state.placeSession(info.id, placement);
+    else state.setActive(info.id);
     // 在畫布上開的新連接也要看得到；畫布上沒存的東西留著，只是不顯示。
-    state.showTerminal();
+    if (placement !== 'background') state.showTerminal();
     syncTerminals();
     // The pane starts hidden so it cannot become an anonymous fifth grid cell.
     // Force one resize after it is visible; FitAddon otherwise may keep the 80x24
@@ -145,6 +137,8 @@ async function createSession(profile: ConnectionProfile): Promise<void> {
   } catch (error) {
     alert(`建立工作階段失敗：${errorText(error)}`);
   } finally {
+    if (target) pendingPlacements.delete(target);
+    syncLaunchFeedback();
     pendingCreates -= 1;
     syncTerminals();
   }
@@ -155,15 +149,18 @@ async function createSession(profile: ConnectionProfile): Promise<void> {
  * 所以第一次在清單裡看到它的時候要補一個終端機檢視，
  * 點節點那一列才有東西可以看。
  */
-function adoptTerminal(id: string): void {
+function adoptTerminal(id: string): TerminalView {
   const view = new TerminalView(
     terminalsEl,
     {
       onInput: (data) => void api.write(id, data),
       onResize: (cols, rows) => void api.resize(id, cols, rows),
       onActivate: () => state.setActive(id),
+      onHide: () => state.removeVisibleSession(id),
     },
     themeStore,
+    Number(fontSizeSelect.value),
+    clipboard,
   );
   view.setSessionId(id);
   view.hide();
@@ -174,6 +171,7 @@ function adoptTerminal(id: string): void {
     view.write(buffered);
     pendingData.delete(id);
   }
+  return view;
 }
 
 /**
@@ -188,6 +186,7 @@ function syncTerminals(): void {
   const alive = new Set(state.sessions.map((s) => s.id));
   const visible = new Set(state.visibleSessionIds);
   terminalsEl.dataset.count = String(visible.size);
+  addPane.hidden = visible.size !== MAX_VISIBLE_TERMINALS - 1;
   if (pendingCreates === 0) {
     for (const id of alive) if (!terminals.has(id)) adoptTerminal(id);
   }
@@ -214,7 +213,8 @@ function syncTerminals(): void {
     }
   }
   if (state.activeSessionId === null) focusedSessionId = null;
-  emptyHint.hidden = state.sessions.length > 0;
+  emptyHint.hidden = visible.size > 0;
+  syncCliContinuation();
 }
 
 const confirmRemove: ConfirmPort = (message) => window.confirm(message);
@@ -222,6 +222,7 @@ const confirmRemove: ConfirmPort = (message) => window.confirm(message);
 // 角色選擇器：新連接對話框與畫布的屬性面板共用同一個。
 const rolePicker = new RolePickerDialog(state, api);
 
+let advancedPlacement: TerminalPlacement | undefined;
 const dialog = new NewConnectionDialog((profile, save) => {
   // 勾了儲存時 validateProfile 已經確保名稱不是空的，所以這裡的轉型是安全的。
   // 存不進去 (例如目錄唯讀) 要讓使用者知道，不能默默失敗。
@@ -230,8 +231,8 @@ const dialog = new NewConnectionDialog((profile, save) => {
       .saveProfile(profile as SavedProfile)
       .catch((error: unknown) => alert(`儲存連線設定失敗：${errorText(error)}`));
   }
-  void createSession(profile);
-}, rolePicker, () => state.roles);
+  void createSession(profile, advancedPlacement);
+}, rolePicker, api, () => state.roles);
 
 const inputPanel = new InputPanel(
   {
@@ -257,41 +258,49 @@ const inputPanel = new InputPanel(
 
 const sendInput = new SendInputCommand(state, api, inputPanel, activeTerminal);
 
-/**
- * 助理：右下角那一格。同一個元素開開關關，關掉不會清掉對話。
- * askAssistant 在下面才建得出來 (它需要這個面板)，所以用晚一點才呼叫的函式繞開。
- */
-const assistantPanel = new AssistantPanel(
-  {
-    panel: $<HTMLElement>('assistant-panel'),
-    messages: $<HTMLElement>('assistant-messages'),
-    empty: $<HTMLElement>('assistant-empty'),
-    chips: [...document.querySelectorAll<HTMLButtonElement>('.assistant-chip')],
-    input: $<HTMLTextAreaElement>('assistant-input'),
-    send: $<HTMLButtonElement>('assistant-send'),
-    cancel: $<HTMLButtonElement>('assistant-cancel'),
-    status: $<HTMLElement>('assistant-status'),
-  },
-  state,
-  () => void askAssistant.execute(),
-);
-
-const askAssistant = new AskAssistantCommand(api, state, assistantPanel);
 const toggleAssistant = new ToggleAssistantCommand(state);
+if (!isWorkflow) {
+  /**
+   * 助理：右下角那一格。同一個元素開開關關，關掉不會清掉對話。
+   * askAssistant 在下面才建得出來 (它需要這個面板)，所以用晚一點才呼叫的函式繞開。
+   */
+  const assistantPanel = new AssistantPanel(
+    {
+      panel: $<HTMLElement>('assistant-panel'),
+      messages: $<HTMLElement>('assistant-messages'),
+      empty: $<HTMLElement>('assistant-empty'),
+      chips: [...document.querySelectorAll<HTMLButtonElement>('.assistant-chip')],
+      input: $<HTMLTextAreaElement>('assistant-input'),
+      send: $<HTMLButtonElement>('assistant-send'),
+      cancel: $<HTMLButtonElement>('assistant-cancel'),
+      status: $<HTMLElement>('assistant-status'),
+    },
+    state,
+    () => void askAssistant.execute(),
+  );
 
-$<HTMLButtonElement>('assistant-close').addEventListener('click', () => toggleAssistant.execute());
-$<HTMLButtonElement>('assistant-reset').addEventListener('click', () => {
-  void new ResetAssistantCommand(api, assistantPanel).execute();
-});
-$<HTMLButtonElement>('assistant-cancel').addEventListener('click', () => {
-  void new CancelAssistantCommand(api).execute();
-});
+  const askAssistant = new AskAssistantCommand(api, state, assistantPanel);
+
+  $<HTMLButtonElement>('assistant-close').addEventListener('click', () => toggleAssistant.execute());
+  $<HTMLButtonElement>('assistant-reset').addEventListener('click', () => {
+    void new ResetAssistantCommand(api, assistantPanel).execute();
+  });
+  $<HTMLButtonElement>('assistant-cancel').addEventListener('click', () => {
+    void new CancelAssistantCommand(api).execute();
+  });
+  api.onAssistantEvent((event) => assistantPanel.handle(event));
+} else {
+  $('assistant-panel').remove();
+}
 
 const themeSelect = $<HTMLSelectElement>('theme-select');
 themeSelect.value = themeStore.get();
 
 new Toolbar(state, {
-  newConnection: new NewConnectionCommand(dialog),
+  newConnection: new NewConnectionCommand({ open: () => {
+    advancedPlacement = undefined;
+    dialog.open();
+  } }),
   toggleInput: new ToggleInputPanelCommand(state),
   copy: new CopySelectionCommand(activeTerminal, clipboard),
   paste: new PasteCommand(activeTerminal, clipboard),
@@ -312,167 +321,20 @@ new SessionListView(
   (id) => state.removeVisibleSession(id),
 );
 
-new ProfileListView(
-  $<HTMLUListElement>('profile-list'),
-  $<HTMLElement>('profile-count'),
-  state,
-  (profile) => new ConnectFromProfileCommand((p) => void createSession(p), profile).execute(),
-  (name) => void new RemoveProfileCommand(api, confirmRemove, name).execute(),
-);
-
-// 回傳 Promise：main 拒絕 (例如工作目錄不存在) 時對話框要留著顯示原因。
-const workflowDialog = new WorkflowRunDialog((workflowId, params, maxTotalCostUsd) =>
-  new StartWorkflowCommand(api, workflowId, params, maxTotalCostUsd).execute(),
-);
-$<HTMLButtonElement>('btn-workflow-run').addEventListener('click', () => workflowDialog.open());
-
-// 畫布編輯器：編輯的就是那份 WorkflowDefinition，存出去之後跟內建範本同一種東西。
-const editorModel = new WorkflowEditorModel();
-/** 執行對話框與畫布的下拉選單共用這一份清單，存完要重新取一次。*/
-let workflowInfos: WorkflowInfo[] = [];
-
-async function refreshWorkflows(): Promise<void> {
-  workflowInfos = await api.listWorkflows();
-  workflowDialog.setWorkflows(workflowInfos);
-  editorView.setWorkflows(workflowInfos);
-}
-
-/** 下拉選單換一份定義；手上還有沒存的東西就先問一次。*/
-async function pickWorkflow(id: string): Promise<void> {
-  if (editorModel.dirty && !confirmRemove('畫布上的變更還沒儲存，要放棄嗎？')) return;
-  if (!id) {
-    editorModel.newWorkflow();
-    return;
-  }
-  const definition = await api.getWorkflow(id);
-  if (!definition) return;
-  const builtin = workflowInfos.find((info) => info.id === id)?.builtin ?? false;
-  editorModel.load(definition, builtin ? 'builtin' : 'custom');
-}
-
-const editorView = new WorkflowEditorView(
-  editorModel,
-  {
-    close: () => new CloseEditorCommand(state).execute(),
-    save: () => void saveWorkflow.execute(),
-    saveAndRun: () =>
-      void new SaveAndRunWorkflowCommand(saveWorkflow, editorModel, (id) =>
-        workflowDialog.open(id),
-      ).execute(),
-    remove: () =>
-      void new DeleteWorkflowCommand(api, confirmRemove, editorModel, refreshWorkflows).execute(),
-    pick: (id) => void pickWorkflow(id),
-    openTerminal: (sessionId) => new SelectSessionCommand(state, sessionId).execute(),
-    takeOver: (sessionId) => takeOver(sessionId),
-    openShell: (nodeId) => openNodeShell(nodeId),
-    openCli: (nodeId) => openNodeCli(nodeId),
-    copyPrompt: (nodeId) => copyNodePrompt(nodeId),
-    resume: (runId, approved) => void new ResumeWorkflowCommand(api, runId, approved).execute(),
-    cancel: (run) => void new CancelWorkflowCommand(api, confirmRemove, run).execute(),
-  },
-  state,
-  rolePicker,
-);
-
-/**
- * 畫布上的「手動操作」：不跑無介面的執行，直接在節點的工作目錄開一個
- * 互動式終端機，prompt 由人自己下。
- */
-const cwdPrompt = new CwdPromptDialog();
-
-/** 畫布上那份工作流最近一次執行；{{params.x}} 就是從它代出來的。*/
-const editorRun = (): RunState | null => latestRunFor(state.runs, editorModel.definition.id);
-
-function agentNode(nodeId: string): AgentNode | null {
-  const node = editorModel.node(nodeId);
-  return node?.type === 'agent' ? node : null;
-}
-
-/** 工作目錄代不出來 (例如 {{params.cwd}} 但還沒跑過) 就問一次。*/
-function withNodeCwd(node: AgentNode, use: (cwd: string) => void): void {
-  const cwd = resolveNodeCwd(node, editorRun());
-  if (cwd) use(cwd);
-  else cwdPrompt.ask(use);
-}
-
-function openNodeShell(nodeId: string): void {
-  const node = agentNode(nodeId);
-  if (!node) return;
-  withNodeCwd(node, (cwd) =>
-    new OpenNodeShellCommand((profile) => void createSession(profile), {
-      name: shellSessionName(editorModel.definition.name, node),
-      shell: nodeShell(node),
-      cwd,
-    }).execute(),
+if (!isWorkflow) {
+  new ProfileListView(
+    $<HTMLUListElement>('profile-list'),
+    $<HTMLElement>('profile-count'),
+    state,
+    (profile) => new ConnectFromProfileCommand((p) => void createSession(p), profile).execute(),
+    (name) => void new RemoveProfileCommand(api, confirmRemove, name).execute(),
   );
+  api.onProfilesChanged((profiles) => state.setProfiles(profiles));
+  void api.listProfiles().then((profiles) => state.setProfiles(profiles));
+} else {
+  $('profile-panel-head').remove();
+  $('profile-list').remove();
 }
-
-function openNodeCli(nodeId: string): void {
-  const node = agentNode(nodeId);
-  if (!node) return;
-  withNodeCwd(node, (cwd) =>
-    new OpenNodeCliCommand((profile) => void createSession(profile), state, inputPanel, {
-      name: cliSessionName(editorModel.definition.name, node),
-      shell: nodeShell(node),
-      cwd,
-      kind: node.config.kind,
-      permission: node.config.permission ?? 'readonly',
-      prompt: renderNodePrompt(node, editorRun(), state.roles),
-      resumeId: nodeResumeId(node),
-    }).execute(),
-  );
-}
-
-/** 這個節點跑過的話就接續它那段對話；換了一支 CLI 就接不上了。*/
-function nodeResumeId(node: AgentNode): string | undefined {
-  const sessionId = editorRun()?.nodes[node.id]?.sessionId;
-  const session = state.sessions.find((s) => s.id === sessionId);
-  return session?.agentKind === node.config.kind ? session.agentSessionId : undefined;
-}
-
-function copyNodePrompt(nodeId: string): void {
-  const node = agentNode(nodeId);
-  if (!node) return;
-  void new CopyNodePromptCommand(
-    clipboard,
-    renderNodePrompt(node, editorRun(), state.roles),
-  ).execute();
-}
-
-/** 畫布上的「接手」：節點的工作階段本身知道是哪一支 CLI、哪一段對話。*/
-function takeOver(sessionId: string): void {
-  const session = state.sessions.find((s) => s.id === sessionId);
-  if (!session) return;
-  new TakeOverCommand((profile) => void createSession(profile), session).execute();
-}
-
-const saveWorkflow = new SaveWorkflowCommand(
-  api,
-  editorModel,
-  (messages) => editorView.showErrors(messages),
-  refreshWorkflows,
-  () => state.roles,
-);
-
-$<HTMLButtonElement>('btn-workflow-edit').addEventListener('click', () =>
-  new OpenEditorCommand(state, editorModel).execute(),
-);
-
-/** 切畫面：終端機那三塊收起來，畫布顯示出來 (或反過來)。*/
-function syncView(): void {
-  const editing = state.view === 'editor';
-  terminalArea.classList.toggle('editing', editing);
-  editorEl.hidden = !editing;
-}
-
-new WorkflowListView(
-  $<HTMLUListElement>('workflow-list'),
-  state,
-  (runId, approved) => void new ResumeWorkflowCommand(api, runId, approved).execute(),
-  (run) => void new CancelWorkflowCommand(api, confirmRemove, run).execute(),
-  // 節點那一列點下去就是切換工作階段，跟點右側清單是同一件事。
-  (sessionId) => state.setActive(sessionId),
-);
 
 const refreshCliAuth = new RefreshCliAuthCommand(api, state);
 const refreshCliButton = $<HTMLButtonElement>('btn-cli-refresh');
@@ -493,51 +355,156 @@ new CliStatusView(
   state,
 );
 
-/**
- * 「CLI 設定」。登入開出來的是 main 自己建的工作階段，所以 invoke 回來之後
- * 重新問一次清單再切過去 —— created 事件與這個回覆走不同的 IPC 佇列，
- * 順序沒有保證，直接 setActive 可能切不過去。
- */
-const cliSettingsDialog = new CliSettingsDialog(state, api, async (sessionId) => {
-  state.setSessions(await api.list());
-  state.setActive(sessionId);
+let cliLaunchPlacement: TerminalPlacement | undefined;
+let pendingCliLogin: { id: CliId; sessionId: string; placement: TerminalPlacement } | undefined;
+
+function currentPlacement(): TerminalPlacement {
+  const id = state.activeSessionId;
+  return state.visibleSessionIds.length === MAX_VISIBLE_TERMINALS && id ? { replace: id } : 'split';
+}
+
+function createCliSession(id: CliId, placement: TerminalPlacement): void {
+  void createSession({ type: id, baseShell: 'powershell' }, placement);
+}
+
+const cliSettingsDialog = new CliSettingsDialog(state, api, async (sessionId, id) => {
+  const placement = cliLaunchPlacement ?? currentPlacement();
+  if (cliLaunchPlacement) pendingCliLogin = { id, sessionId, placement };
+  cliLaunchPlacement = undefined;
+  // 登入由 main 建立。先同步清單，再將它放到選定的格子。
+  state.setSessions(await api.list(), false);
+  if (placement === 'background') state.setActive(sessionId);
+  else if (typeof placement === 'object' || state.visibleSessionIds.length < MAX_VISIBLE_TERMINALS) {
+    state.placeSession(sessionId, placement);
+  } else {
+    state.setActive(sessionId);
+  }
+  state.showTerminal();
+}, (id) => {
+  createCliSession(id, currentPlacement());
 });
 const openCliSettings = new OpenCliSettingsCommand(cliSettingsDialog);
-$<HTMLElement>('cli-status').addEventListener('click', () => openCliSettings.execute());
-
-// 順序有意義：先把畫布收起來，syncTerminals 才量得到終端機的寬度。
-state.subscribe(syncView);
-state.subscribe(syncTerminals);
-api.onSessionsChanged((sessions) => state.setSessions(sessions));
-api.onProfilesChanged((profiles) => state.setProfiles(profiles));
-api.onWorkflowChanged((runs) => state.setRuns(runs));
-// 登入流程跑完之後 main 重探的結果。
-api.onCliAuthChanged((auth) => state.setCliAuth(auth));
-api.onAssistantEvent((event) => assistantPanel.handle(event));
-api.onData(({ id, data }) => {
-  const view = terminals.get(id);
-  if (view) view.write(data);
-  else pendingData.set(id, (pendingData.get(id) ?? '') + data);
-});
-api.onExit(({ id }) => terminals.get(id)?.write('\r\n\x1b[33m[工作階段已結束]\x1b[0m\r\n'));
-
-window.addEventListener('resize', () => {
-  for (const id of state.visibleSessionIds) terminals.get(id)?.resize();
+$<HTMLElement>('cli-status').addEventListener('click', () => {
+  cliLaunchPlacement = undefined;
+  openCliSettings.execute();
 });
 
-void api.list().then((sessions) => state.setSessions(sessions));
-void api.listProfiles().then((profiles) => state.setProfiles(profiles));
-void api.workflowRuns().then((runs) => state.setRuns(runs));
-// 登入方式決定金額怎麼寫，以及執行對話框要不要先填一個用量上限。
-void api.cliAuth().then((auth) => {
-  state.setCliAuth(auth);
-  workflowDialog.setBillingMode(auth.claude.mode);
+function openCliIn(id: CliId, placement: TerminalPlacement): void {
+  if (cliCanOpen(state, id)) {
+    createCliSession(id, placement);
+    return;
+  }
+  cliLaunchPlacement = placement;
+  cliSettingsDialog.open(id, (selected) => {
+    cliLaunchPlacement = undefined;
+    createCliSession(selected, placement);
+  });
+}
+
+function syncCliContinuation(): void {
+  const login = pendingCliLogin;
+  continueCliLaunch.hidden = !login;
+  if (!login) return;
+  const running = state.sessions.find((session) => session.id === login.sessionId)?.state === 'running';
+  continueCliLaunch.disabled = running || state.cliProbing;
+  continueCliLaunch.textContent = running
+    ? `完成登入後可繼續開啟 ${TYPE_LABELS[login.id]}`
+    : `繼續開啟 ${TYPE_LABELS[login.id]}`;
+}
+
+continueCliLaunch.addEventListener('click', async () => {
+  const login = pendingCliLogin;
+  if (!login) return;
+  try {
+    await refreshCliAuth.execute();
+  } catch (error) {
+    alert(`重新偵測失敗：${errorText(error)}`);
+    return;
+  }
+  pendingCliLogin = undefined;
+  syncCliContinuation();
+  const placement = login.placement !== 'background' && state.visibleSessionIds.includes(login.sessionId)
+    ? { replace: login.sessionId } : login.placement;
+  openCliIn(login.id, placement);
 });
-// 使用者自己選的登入方式：晶片上的字以它為準 (選了金鑰就是拿金鑰在跑)。
-void api.cliSettings().then((settings) => state.setCliSettings(settings));
-// 角色庫：開機掃一次，選擇器的標頭 (資料夾、掃出幾個) 也是同一份結果。
-void api.listRoles().then((result) => {
-  state.setRoles(result.roles);
-  rolePicker.showScan(result);
-});
-void refreshWorkflows();
+
+const quickLaunch = $<HTMLDialogElement>('quick-launch');
+const launchPlacement = $<HTMLFieldSetElement>('launch-placement');
+let quickPlacement: TerminalPlacement = 'split';
+
+function showQuickLaunch(): void {
+  quickPlacement = currentPlacement();
+  launchPlacement.hidden = typeof quickPlacement !== 'object';
+  $<HTMLInputElement>('launch-replace').checked = true;
+  $('launch-target').textContent = launchPlacement.hidden ? '' : state.activeSession()?.name ?? '';
+  $<HTMLDetailsElement>('launch-more').open = false;
+  quickLaunch.showModal();
+}
+
+function selectedPlacement(): TerminalPlacement {
+  if (!launchPlacement.hidden && $<HTMLInputElement>('launch-background').checked) {
+    return 'background';
+  }
+  return quickPlacement;
+}
+
+function openAdvanced(type?: NewConnectionType): void {
+  advancedPlacement = selectedPlacement();
+  quickLaunch.close();
+  dialog.open(type);
+}
+
+for (const button of quickLaunch.querySelectorAll<HTMLButtonElement>('button[data-launch]')) {
+  button.addEventListener('click', () => {
+    const type = button.dataset.launch as NewConnectionType;
+    if (type !== 'powershell' && !isCliType(type)) {
+      openAdvanced(type);
+      return;
+    }
+    const placement = selectedPlacement();
+    quickLaunch.close();
+    if (isCliType(type)) openCliIn(type, placement);
+    else void createSession({ type }, placement);
+  });
+}
+$('launch-advanced').addEventListener('click', () => openAdvanced());
+for (const id of ['btn-quick-launch', 'btn-first-pane', 'btn-add-pane']) {
+  $(id).addEventListener('click', showQuickLaunch);
+}
+
+async function initialize(): Promise<void> {
+  if (isWorkflow) {
+    const { mountWorkflow } = await import('./workflow-workspace');
+    mountWorkflow({
+      api, state, clipboard, confirmRemove, rolePicker, inputPanel, createSession,
+      onRoleScan: (result) => rolePicker.showScan(result),
+    });
+  }
+
+  state.subscribe(syncTerminals);
+  api.onSessionsChanged((sessions) => state.setSessions(sessions, pendingPlacements.size === 0));
+  // 登入流程跑完之後 main 重探的結果。
+  api.onCliAuthChanged((auth) => state.setCliAuth(auth));
+  api.onData(({ id, data }) => {
+    const view = terminals.get(id);
+    if (view) view.write(data);
+    else pendingData.set(id, (pendingData.get(id) ?? '') + data);
+  });
+  api.onExit(({ id }) => terminals.get(id)?.write('\r\n\x1b[33m[工作階段已結束]\x1b[0m\r\n'));
+
+  window.addEventListener('resize', () => {
+    for (const id of state.visibleSessionIds) terminals.get(id)?.resize();
+  });
+
+  void api.list().then((sessions) => state.setSessions(sessions));
+  void api.cliAuth().then((auth) => state.setCliAuth(auth));
+  // 使用者自己選的登入方式：晶片上的字以它為準 (選了金鑰就是拿金鑰在跑)。
+  void api.cliSettings().then((settings) => state.setCliSettings(settings));
+  // 角色庫：開機掃一次，選擇器的標頭 (資料夾、掃出幾個) 也是同一份結果。
+  void api.listRoles().then((result) => {
+    state.setRoles(result.roles);
+    rolePicker.showScan(result);
+  });
+}
+
+void initialize();

@@ -1,0 +1,13 @@
+extends: ./electron-builder.yml
+appId: com.mufu.myterminal.workflow
+productName: myterminal-workflow
+extraMetadata:
+  main: ./out/main/workflow-app.js
+directories:
+  output: dist/workflow
+win:
+  artifactName: myterminal-workflow-${version}-win.${ext}
+portable:
+  artifactName: myterminal-workflow-${version}-portable.${ext}
+nsis:
+  artifactName: myterminal-workflow-${version}-setup.${ext}

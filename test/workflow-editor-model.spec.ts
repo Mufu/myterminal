@@ -165,7 +165,7 @@ describe('加節點', () => {
 
     expect(agent).toMatchObject({
       label: 'Agent',
-      config: { kind: 'claude', prompt: '', cwd: '{{params.cwd}}', permission: 'readonly' },
+      config: { kind: 'claude', prompt: '', cwd: '', permission: 'readonly' },
     });
     expect(condition).toMatchObject({
       label: '條件',
@@ -328,7 +328,7 @@ describe('改節點內容', () => {
     expect(node?.type === 'agent' && node.config).toMatchObject({
       kind: 'claude',
       prompt: '做事',
-      cwd: '{{params.cwd}}',
+      cwd: '',
       permission: 'readonly',
     });
   });

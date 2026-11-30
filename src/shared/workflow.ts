@@ -59,6 +59,10 @@ export interface ApprovalNodeConfig {
   question: string;
 }
 
+export interface StartNodeConfig {
+  rootDir: string;
+}
+
 interface NodeBase {
   id: string;
   label: string;
@@ -66,7 +70,7 @@ interface NodeBase {
 }
 
 export type WorkflowNode =
-  | (NodeBase & { type: 'start' })
+  | (NodeBase & { type: 'start'; config?: StartNodeConfig })
   | (NodeBase & { type: 'end' })
   | (NodeBase & { type: 'agent'; config: AgentNodeConfig })
   | (NodeBase & { type: 'condition'; config: ConditionNodeConfig })
@@ -113,6 +117,30 @@ export const DEFAULT_PARAMS: readonly WorkflowParamDef[] = [
 /** 這份定義要填哪些參數。WorkflowInfo 也是這個形狀，所以清單上也問得到。*/
 export function paramsOf(def: { params?: readonly WorkflowParamDef[] }): readonly WorkflowParamDef[] {
   return def.params ?? DEFAULT_PARAMS;
+}
+
+export function workflowRoot(def: WorkflowDefinition): string | undefined {
+  const start = def.nodes.find((node) => node.type === 'start');
+  return start?.config?.rootDir;
+}
+
+/** 預設的目錄參數在已設定固定根目錄且沒有引用時，可省略執行欄位。 */
+export function workflowRunParams(def: WorkflowDefinition): readonly WorkflowParamDef[] {
+  const params = paramsOf(def);
+  const root = workflowRoot(def);
+  if (typeof root !== 'string' || !root.trim() || usedParams(root).includes('cwd')) return params;
+  const usesCwd = def.nodes.some((node) => {
+    if (node.type === 'agent') {
+      return usedParams(node.config.prompt).includes('cwd') || usedParams(node.config.cwd ?? '').includes('cwd');
+    }
+    return node.type === 'approval' && usedParams(node.config.question).includes('cwd');
+  });
+  const defaultCwd = DEFAULT_PARAMS.find((param) => param.name === 'cwd');
+  return usesCwd ? params : params.filter((param) =>
+    !defaultCwd || param.name !== defaultCwd.name || param.label !== defaultCwd.label
+    || param.kind !== defaultCwd.kind || param.hint !== defaultCwd.hint || param.required !== defaultCwd.required
+    || param.default !== undefined,
+  );
 }
 
 /**
@@ -166,12 +194,25 @@ export function validateWorkflow(def: WorkflowDefinition, roles?: readonly RoleI
 
   const starts = def.nodes.filter((node) => node.type === 'start');
   if (starts.length !== 1) errors.push(`必須剛好有一個開始節點 (目前 ${starts.length} 個)`);
+  const root = workflowRoot(def);
+  if (root !== undefined) {
+    if (typeof root !== 'string' || !root.trim()) errors.push('開始節點的根目錄不能是空的');
+    else {
+      for (const name of usedParams(root)) {
+        if (!declared.has(name)) errors.push(`開始節點用到未定義的參數 ${name}`);
+        else if (!directories.has(name)) errors.push(`開始節點的根目錄用的參數 ${name} 必須是目錄`);
+      }
+      if (/\{\{/.test(root.replace(/\{\{\s*params\.[^.\s{}]+\s*\}\}/g, ''))) {
+        errors.push('開始節點的根目錄只能引用啟動參數');
+      }
+    }
+  }
   if (!def.nodes.some((node) => node.type === 'end')) errors.push('必須至少有一個結束節點');
 
   for (const node of def.nodes) {
     if (node.type === 'agent') {
       if (!node.config.prompt.trim()) errors.push(`節點 ${node.id} 的提示不能是空的`);
-      if (!node.config.cwd?.trim()) errors.push(`節點 ${node.id} 的工作目錄不能是空的`);
+      if (root === undefined && !node.config.cwd?.trim()) errors.push(`節點 ${node.id} 的工作目錄不能是空的`);
       if (node.config.role !== undefined && roleMissing(node.config.role, roles)) {
         errors.push(`節點 ${node.id} 的角色不存在：${missingRoleReason(node.config.role)}`);
       }

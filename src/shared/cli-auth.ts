@@ -78,7 +78,7 @@ export function loginProfile(id: CliId): ConnectionProfile {
     type: id,
     name: `${TYPE_LABELS[id]} 登入`,
     baseShell: 'powershell',
-    startupCommand: LOGIN_COMMANDS[id],
+    startupCommand: `${LOGIN_COMMANDS[id]}; exit $LASTEXITCODE`,
   };
 }
 

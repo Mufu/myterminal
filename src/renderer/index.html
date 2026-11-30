@@ -11,9 +11,13 @@
   <body>
     <div id="app">
       <header id="toolbar">
-        <button id="btn-new" type="button" class="primary">
+        <button id="btn-quick-launch" type="button" class="primary" title="開啟終端" aria-label="開啟終端" aria-haspopup="dialog">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg>
-          <span class="btn-label">新連接</span>
+          <span class="btn-label">開啟終端</span>
+        </button>
+        <button id="btn-new" type="button" title="進階連接" aria-label="進階連接" aria-haspopup="dialog">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12M5 2v4m6 0v4m-6 0v4"></path></svg>
+          <span class="btn-label">進階連接</span>
         </button>
 
         <span class="toolbar-sep"></span>
@@ -53,6 +57,15 @@
 
         <span class="toolbar-spacer"></span>
 
+        <select id="terminal-font-size" title="終端字級" aria-label="終端字級">
+          <option value="10">10 px</option>
+          <option value="11">11 px</option>
+          <option value="12">12 px</option>
+          <option value="13">13 px</option>
+          <option value="14" selected>14 px</option>
+          <option value="15">15 px</option>
+          <option value="16">16 px</option>
+        </select>
         <select id="theme-select" title="主題" aria-label="主題">
           <option value="dark">深色</option>
           <option value="light">淺色</option>
@@ -75,8 +88,14 @@
       </header>
 
       <main id="terminal-area">
-        <div id="terminals"></div>
-        <div id="empty-hint">還沒有工作階段，請按左上角的「新連接」。</div>
+        <div id="terminals">
+          <button id="btn-add-pane" type="button" aria-haspopup="dialog" hidden>＋ 開啟第四格</button>
+        </div>
+        <div id="empty-hint">
+          <button id="btn-first-pane" type="button" class="primary" aria-haspopup="dialog">＋ 開啟終端</button>
+        </div>
+        <div id="launch-feedback" role="status" hidden></div>
+        <button id="continue-cli-launch" type="button" hidden></button>
         <section id="input-panel" hidden>
           <p id="input-target">
             送到 <span id="input-target-name">—</span>
@@ -105,35 +124,6 @@
           </div>
         </section>
 
-        <section id="workflow-editor" hidden>
-          <header id="editor-bar">
-            <button id="btn-editor-close" type="button">← 回終端機</button>
-            <select id="editor-workflow" title="工作流" aria-label="工作流"></select>
-            <input id="editor-name" type="text" placeholder="工作流名稱" aria-label="工作流名稱" />
-            <span class="toolbar-sep"></span>
-            <button id="btn-add-agent" type="button">＋ Agent</button>
-            <button id="btn-add-condition" type="button">＋ 條件</button>
-            <button id="btn-add-approval" type="button">＋ 批准</button>
-            <button id="btn-add-end" type="button">＋ 結束</button>
-            <span class="toolbar-spacer"></span>
-            <!-- 執行檢視的摘要：載入的工作流有執行時才出現。 -->
-            <div id="editor-run" hidden></div>
-            <button id="btn-editor-delete" type="button">刪除</button>
-            <button id="btn-editor-save" type="button" class="primary">儲存</button>
-            <button id="btn-editor-run" type="button">儲存並執行</button>
-          </header>
-
-          <p id="editor-errors" class="errors" hidden></p>
-
-          <div id="editor-body">
-            <div id="editor-canvas">
-              <div id="editor-viewport">
-                <svg id="editor-edges" aria-hidden="true"></svg>
-              </div>
-            </div>
-            <aside id="editor-props"></aside>
-          </div>
-        </section>
       </main>
 
       <aside id="session-panel">
@@ -150,13 +140,6 @@
           <span id="profile-count">0</span>
         </header>
         <ul id="profile-list"></ul>
-
-        <header id="workflow-panel-head">
-          <h2>工作流</h2>
-          <button id="btn-workflow-edit" type="button">編輯</button>
-          <button id="btn-workflow-run" type="button">執行工作流</button>
-        </header>
-        <ul id="workflow-list"></ul>
 
         <footer id="cli-status" title="CLI 設定：登入或 API 金鑰">
           <span id="cli-claude" class="cli-chip"></span>
@@ -184,8 +167,8 @@
           <div id="assistant-empty">
             <p>問我 myterminal 怎麼用。</p>
             <div id="assistant-chips">
-              <button type="button" class="assistant-chip">怎麼開 WSL 工作階段？</button>
-              <button type="button" class="assistant-chip">工作流怎麼批准？</button>
+              <button type="button" class="assistant-chip">怎麼開 PowerShell 工作階段？</button>
+              <button type="button" class="assistant-chip">怎麼調整終端字級？</button>
               <button type="button" class="assistant-chip">角色庫怎麼設定？</button>
             </div>
           </div>
@@ -205,6 +188,37 @@
       </aside>
     </div>
 
+    <dialog id="quick-launch" aria-labelledby="quick-launch-title">
+      <form method="dialog">
+        <h2 id="quick-launch-title">開啟終端</h2>
+        <fieldset id="launch-placement" hidden>
+          <legend>四格已滿</legend>
+          <label><input id="launch-replace" type="radio" name="launch-placement" value="replace" checked /> 在目前格開啟</label>
+          <label><input id="launch-background" type="radio" name="launch-placement" value="background" /> 在背景開啟</label>
+          <span id="launch-target"></span>
+        </fieldset>
+        <div class="launch-options">
+          <button type="button" data-launch="powershell">PowerShell</button>
+          <button type="button" data-launch="claude">Claude</button>
+          <button type="button" data-launch="codex">Codex</button>
+        </div>
+        <details id="launch-more">
+          <summary>更多</summary>
+          <div class="launch-options">
+            <button type="button" data-launch="muse">Muse</button>
+            <button type="button" data-launch="opencode">OpenCode</button>
+            <button type="button" data-launch="ssh">SSH</button>
+            <button type="button" data-launch="agent">Agent 任務</button>
+            <button type="button" data-launch="custom">自訂命令</button>
+          </div>
+        </details>
+        <menu>
+          <button id="launch-advanced" type="button">進階連接</button>
+          <button type="submit">取消</button>
+        </menu>
+      </form>
+    </dialog>
+
     <dialog id="new-connection">
       <!-- novalidate：驗證全部交給 validateProfile。不然被隱藏欄位
            (例如上一次留在連接埠裡的 70000) 擋下來時，畫面上什麼都沒發生。 -->
@@ -215,7 +229,6 @@
           類型
           <select id="f-type">
             <option value="powershell">PowerShell</option>
-            <option value="wsl">WSL</option>
             <option value="ssh">SSH (plink)</option>
             <option value="claude">Claude</option>
             <option value="codex">Codex</option>
@@ -230,12 +243,16 @@
           名稱 <input id="f-name" type="text" placeholder="留空自動命名" />
         </label>
 
-        <label>
-          工作目錄 <input id="f-cwd" type="text" placeholder="留空使用預設目錄" />
-        </label>
-
-        <div class="field-group" data-for="wsl">
-          <label>發行版 <input id="f-distro" type="text" placeholder="留空使用預設，例如 Ubuntu" /></label>
+        <div class="connection-directory">
+          <div class="connection-directory-field">
+            <label id="f-cwd-label" for="f-cwd">工作目錄</label>
+            <input id="f-cwd" type="text" placeholder="留空使用預設目錄" aria-describedby="f-cwd-path" />
+            <button id="f-cwd-browse" type="button">瀏覽…</button>
+          </div>
+          <div class="connection-directory-preview">
+            <span>啟動目錄</span>
+            <output id="f-cwd-path" for="f-cwd"></output>
+          </div>
         </div>
 
         <div class="field-group" data-for="ssh">
@@ -245,13 +262,6 @@
         </div>
 
         <div class="field-group" data-for="agent">
-          <label>
-            基礎 shell
-            <select id="f-base-shell">
-              <option value="powershell">PowerShell</option>
-              <option value="wsl">WSL</option>
-            </select>
-          </label>
           <label>啟動指令 <input id="f-startup" type="text" /></label>
         </div>
 
@@ -304,55 +314,6 @@
       </form>
     </dialog>
 
-    <dialog id="workflow-run">
-      <form method="dialog" novalidate>
-        <h2>執行工作流</h2>
-
-        <label>
-          工作流
-          <select id="w-template"></select>
-        </label>
-        <p id="w-description" class="cli-hint"></p>
-
-        <!-- 欄位是照著這份工作流宣告的啟動參數長出來的，見 workflow-run-dialog.ts。 -->
-        <div id="w-params"></div>
-
-        <label>
-          用量上限（估算美元）
-          <input id="w-budget" type="number" min="0" step="0.5" placeholder="留空不限制" />
-        </label>
-
-        <p id="w-errors" class="errors"></p>
-
-        <menu>
-          <button id="w-ok" value="ok" type="submit" class="primary">開始</button>
-          <button id="w-cancel" value="cancel" type="submit" formnovalidate>取消</button>
-        </menu>
-      </form>
-    </dialog>
-
-    <!-- 節點的工作目錄代不出來時 (例如 {{params.cwd}} 但還沒跑過) 問一次。 -->
-    <dialog id="cwd-prompt">
-      <form method="dialog" novalidate>
-        <h2>工作目錄</h2>
-        <p class="cli-hint">
-          這個節點的工作目錄還代不出來（{{params.cwd}} 要有一次執行才知道）。
-          要在哪裡開終端機？
-        </p>
-
-        <label>
-          工作目錄 <input id="cwd-input" type="text" placeholder="agent 會在這裡修改檔案" />
-        </label>
-
-        <p id="cwd-errors" class="errors"></p>
-
-        <menu>
-          <button id="cwd-ok" value="ok" type="submit" class="primary">確定</button>
-          <button id="cwd-cancel" value="cancel" type="submit" formnovalidate>取消</button>
-        </menu>
-      </form>
-    </dialog>
-
     <!-- 角色選擇器：內建那一組在最上面，其餘照角色庫的分類分組。
          標頭那一排是角色庫本身的設定 (資料夾、重新掃描)。 -->
     <dialog id="role-picker">
@@ -392,10 +353,16 @@
             重新偵測
           </button>
         </header>
-        <p class="cli-hint">
-          選「登入」就用那支 CLI 自己的帳號；選「API 金鑰」時金鑰會加密存在本機，
-          只以環境變數送進該支 CLI 的工作階段。
-        </p>
+        <label class="cli-picker">
+          CLI
+          <select id="cli-provider-picker">
+            <option value="claude">Claude</option>
+            <option value="codex">Codex</option>
+            <option value="muse">Muse</option>
+            <option value="opencode">OpenCode</option>
+          </select>
+        </label>
+        <p id="cli-install-hint" class="cli-hint" hidden></p>
 
         <section class="cli-row" data-cli="claude">
           <header>
@@ -413,7 +380,7 @@
             </label>
           </div>
           <label class="cli-key">
-            ANTHROPIC_API_KEY
+            API 金鑰
             <input id="cli-claude-key" type="password" autocomplete="off" />
           </label>
           <menu>
@@ -439,10 +406,10 @@
             </label>
           </div>
           <label class="cli-key">
-            OPENAI_API_KEY
+            API 金鑰
             <input id="cli-codex-key" type="password" autocomplete="off" />
           </label>
-          <p class="cli-hint">存過 ChatGPT 登入時它優先，要用金鑰請先在終端機跑 codex logout。</p>
+          <p id="cli-codex-key-hint" class="cli-hint">若已登入 ChatGPT，要切換到金鑰請先在終端執行 codex logout。</p>
           <menu>
             <button id="cli-codex-save" type="button" class="primary">儲存</button>
             <button id="cli-codex-login" type="button">登入</button>
@@ -466,7 +433,7 @@
             </label>
           </div>
           <label class="cli-key">
-            META_API_KEY
+            API 金鑰
             <input id="cli-muse-key" type="password" autocomplete="off" />
           </label>
           <menu>
@@ -481,45 +448,35 @@
             <h3>OpenCode</h3>
             <span id="cli-opencode-status" class="cli-row-status"></span>
           </header>
-          <div class="cli-modes">
-            <!-- OpenCode 沒有自己的登入流程，只有 API 金鑰。 -->
-            <label>
-              <input
-                id="cli-opencode-mode-apiKey"
-                type="radio"
-                name="cli-opencode-mode"
-                value="apiKey"
-              />
-              API 金鑰
-            </label>
-          </div>
           <label>
-            供應商
+            模型來源
             <select id="cli-opencode-provider">
-              <option value="anthropic">Anthropic</option>
-              <option value="openai">OpenAI</option>
-              <option value="google">Google</option>
-              <option value="openrouter">OpenRouter</option>
               <option value="opencode">OpenCode 免費模型（不需金鑰）</option>
+              <optgroup label="自訂供應商">
+                <option value="anthropic">Anthropic</option>
+                <option value="openai">OpenAI</option>
+                <option value="google">Google</option>
+                <option value="openrouter">OpenRouter</option>
+              </optgroup>
             </select>
           </label>
           <label class="cli-key" id="cli-opencode-key-row">
             API 金鑰
             <input id="cli-opencode-key" type="password" autocomplete="off" />
           </label>
-          <label>
+          <label id="cli-opencode-model-row">
             型號 <input id="cli-opencode-model" type="text" placeholder="留空讓 opencode 自己挑" />
           </label>
-          <p class="cli-hint">用 opencode models &lt;provider&gt; 查型號。</p>
           <menu>
             <button id="cli-opencode-save" type="button" class="primary">儲存</button>
             <button id="cli-opencode-clear" type="button">清除金鑰</button>
           </menu>
         </section>
 
-        <p id="cli-errors" class="errors"></p>
+        <p id="cli-errors" class="errors" role="status"></p>
 
         <menu>
+          <button id="cli-open-terminal" type="button" class="primary">開啟終端</button>
           <button id="cli-close" value="cancel" type="submit">關閉</button>
         </menu>
       </form>

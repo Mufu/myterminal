@@ -5,6 +5,7 @@ import type { AgentNodeConfig, WorkflowDefinition, WorkflowNode } from '../../sh
 import { validateWorkflow } from '../../shared/workflow';
 import type { RoleRegistry } from '../role-library';
 import { findTemplate } from './templates';
+import { validateWorkflowDirectories } from './workflow-directories';
 
 /** 讀檔的縫線：回傳整個檔案內容，檔案不存在時回傳 null。*/
 export type WorkflowReader = () => string | null;
@@ -46,6 +47,7 @@ export class WorkflowStore {
   save(definition: WorkflowDefinition): void {
     const errors = validateWorkflow(definition, this.roles?.());
     if (errors.length > 0) throw new Error(errors.join('\n'));
+    validateWorkflowDirectories(definition);
     if (findTemplate(definition.id)) throw new Error('不能覆蓋內建範本');
 
     const definitions = this.list();
@@ -131,8 +133,13 @@ function isNode(value: unknown): boolean {
   if (typeof position !== 'object' || position === null) return false;
   const { x, y } = position as Record<string, unknown>;
   if (typeof x !== 'number' || typeof y !== 'number') return false;
-  // start / end 沒有 config，其餘三種一定要有一個物件。
-  if (type === 'start' || type === 'end') return true;
+  if (type === 'start') {
+    if (config === undefined || config === null) return true;
+    if (typeof config !== 'object') return false;
+    const { rootDir } = config as Record<string, unknown>;
+    return rootDir === undefined || typeof rootDir === 'string';
+  }
+  if (type === 'end') return true;
   return typeof config === 'object' && config !== null;
 }
 

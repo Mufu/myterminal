@@ -6,5 +6,6 @@ playwright-report/
 *.log
 coverage/
 
-# 放在根目錄方便啟動的執行檔，不進版本庫
+# 手動複製的執行檔與本機參考壓縮檔
 /*.exe
+/references/*.zip

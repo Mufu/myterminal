@@ -419,8 +419,17 @@ body {
   overflow: visible;
 }
 
+html[data-app='workflow'] #btn-quick-launch,
+html[data-app='workflow'] #btn-new,
+html[data-app='workflow'] #btn-assistant,
+html[data-app='workflow'] #btn-add-pane,
+#toolbar #btn-workflow-canvas[hidden] {
+  display: none;
+}
+
 #toolbar button,
-#theme-select {
+#theme-select,
+#terminal-font-size {
   max-height: calc(var(--toolbar-size, var(--toolbar-height)) - 6px);
 }
 
@@ -487,6 +496,11 @@ body {
 #toolbar button:active,
 #editor-bar button:active {
   background: var(--btn-active-bg);
+}
+
+#toolbar #btn-role-prompts[aria-current='page'] {
+  background: var(--selected);
+  color: var(--accent);
 }
 
 #toolbar button:focus-visible,
@@ -569,7 +583,8 @@ body {
 }
 
 /* 主題下拉選單，跟工具列按鈕同高。*/
-#theme-select {
+#theme-select,
+#terminal-font-size {
   height: var(--btn-height);
   padding: 0 6px;
   border: 1px solid var(--select-border);
@@ -582,7 +597,8 @@ body {
   cursor: pointer;
 }
 
-#theme-select:focus-visible {
+#theme-select:focus-visible,
+#terminal-font-size:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 1px;
 }
@@ -670,14 +686,21 @@ body {
   display: none;
 }
 
-.terminal-pane-title {
+.terminal-pane-header {
+  display: flex;
   flex: none;
-  width: 100%;
+  align-items: center;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--border);
+}
+
+.terminal-pane-title {
+  flex: 1;
+  min-width: 0;
   height: 25px;
   overflow: hidden;
   padding: 0 9px;
   border: 0;
-  border-bottom: 1px solid var(--border);
   background: var(--chrome);
   color: var(--text);
   text-align: left;
@@ -695,8 +718,67 @@ body {
   border: 0;
 }
 
-#terminals[data-count='1'] .terminal-pane-title {
+#terminals[data-count='1'] .terminal-pane-header {
   display: none;
+}
+
+.terminal-pane-hide {
+  flex: none;
+  padding: 3px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.terminal-pane-hide:hover {
+  color: var(--text);
+  background: var(--selected);
+}
+
+#btn-add-pane {
+  order: 3;
+  border: 1px dashed var(--border);
+  background: var(--chrome);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+#btn-first-pane,
+#continue-cli-launch {
+  align-self: center;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--chrome);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+#btn-first-pane {
+  pointer-events: auto;
+}
+
+#btn-add-pane:hover,
+#btn-first-pane:hover,
+#continue-cli-launch:hover:enabled {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+
+#continue-cli-launch:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+#launch-feedback {
+  padding: 2px 8px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .terminal-pane-body {
@@ -1578,7 +1660,7 @@ html[data-theme='warm'] .session-item.active .session-dot {
   color: var(--text);
 }
 
-/* ---- CLI 設定對話框：一支 CLI 一列 ---- */
+/* ---- CLI 設定 ---- */
 /* 標題那一列：標題在左，「重新偵測」靠右。*/
 #cli-settings .cli-title {
   display: flex;
@@ -1625,6 +1707,10 @@ html[data-theme='warm'] .session-item.active .session-dot {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+
+#cli-settings .cli-row[hidden] {
+  display: none;
 }
 
 #cli-settings .cli-row header {
@@ -1696,6 +1782,7 @@ html[data-theme='warm'] .session-item.active .session-dot {
 
 /* ---- 對話框：新連接與執行範本共用同一套規則 ---- */
 #new-connection,
+#quick-launch,
 #workflow-run,
 #cwd-prompt,
 #cli-settings,
@@ -1709,6 +1796,7 @@ html[data-theme='warm'] .session-item.active .session-dot {
 }
 
 #new-connection::backdrop,
+#quick-launch::backdrop,
 #workflow-run::backdrop,
 #cwd-prompt::backdrop,
 #cli-settings::backdrop,
@@ -1716,7 +1804,45 @@ html[data-theme='warm'] .session-item.active .session-dot {
   background: var(--backdrop);
 }
 
+#new-connection {
+  width: min(560px, calc(100vw - 40px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.connection-directory {
+  display: grid;
+  gap: 6px;
+}
+
+.connection-directory-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#new-connection #f-cwd {
+  min-width: 0;
+  max-width: none;
+}
+
+.connection-directory-preview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+#f-cwd-path {
+  color: var(--text);
+  font-family: var(--meta-font);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 #new-connection form,
+#quick-launch form,
 #workflow-run form,
 #cwd-prompt form,
 #cli-settings form,
@@ -1728,6 +1854,7 @@ html[data-theme='warm'] .session-item.active .session-dot {
 }
 
 #new-connection h2,
+#quick-launch h2,
 #workflow-run h2,
 #cwd-prompt h2,
 #cli-settings h2,
@@ -1752,6 +1879,51 @@ html[data-theme='warm'] .session-item.active .session-dot {
 /* 上面那條 display 會蓋掉 hidden 的預設值 (免費模型那一列沒有金鑰欄)。*/
 #cli-settings label[hidden] {
   display: none;
+}
+
+#launch-placement {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+}
+
+#launch-placement label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 12px;
+}
+
+#launch-placement input {
+  accent-color: var(--accent);
+}
+
+#launch-target {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.launch-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.launch-options [data-launch='powershell'] {
+  grid-column: 1 / -1;
+}
+
+#launch-more summary {
+  cursor: pointer;
+}
+
+#launch-more .launch-options {
+  margin-top: 8px;
+}
+
+#quick-launch .launch-options button {
+  min-height: 40px;
+  text-align: left;
 }
 
 #new-connection input,
@@ -1854,6 +2026,7 @@ html[data-theme='warm'] .session-item.active .session-dot {
 /* DOM 裡確定鍵排在前面 (Enter 的隱含送出要挑到它)，所以這裡把順序翻回來：
    row-reverse 的主軸是從右往左，flex-start 就是靠右。*/
 #new-connection menu,
+#quick-launch menu,
 #workflow-run menu,
 #cwd-prompt menu,
 #cli-settings menu,
@@ -1867,6 +2040,8 @@ html[data-theme='warm'] .session-item.active .session-dot {
 }
 
 #new-connection menu button,
+#f-cwd-browse,
+#quick-launch button,
 #workflow-run menu button,
 #cwd-prompt menu button,
 #cli-settings menu button,
@@ -1883,6 +2058,8 @@ html[data-theme='warm'] .session-item.active .session-dot {
 }
 
 #new-connection menu button:hover,
+#f-cwd-browse:hover,
+#quick-launch button:hover,
 #workflow-run menu button:hover,
 #cwd-prompt menu button:hover,
 #cli-settings menu button:hover,
@@ -2119,13 +2296,14 @@ html[data-theme='warm'] .session-item.active .session-dot {
 /* ---- 工作流畫布編輯器 ----
    跟終端機共用 #terminal-area 那一格：切到編輯器時終端機那三塊收起來，
    卡片與連線的顏色一樣全部走 token，三個主題不必各寫一遍。*/
-#terminal-area.editing > #terminals,
-#terminal-area.editing > #empty-hint,
-#terminal-area.editing > #input-panel {
+#terminal-area.editing > :is(#terminals, #empty-hint, #launch-feedback, #continue-cli-launch, #input-panel),
+#app.browsing-roles #terminal-area > :is(#terminals, #empty-hint, #launch-feedback, #continue-cli-launch, #input-panel),
+#app.browsing-roles #toolbar > :is(#btn-input, #btn-copy, #btn-paste, #btn-log, #btn-clear, #terminal-font-size) {
   display: none;
 }
 
-#workflow-editor {
+#workflow-editor,
+#role-browser {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -2133,8 +2311,185 @@ html[data-theme='warm'] .session-item.active .session-dot {
   background: var(--window);
 }
 
-#workflow-editor[hidden] {
+#workflow-editor[hidden],
+#role-browser[hidden],
+#role-browser-detail[hidden] {
   display: none;
+}
+
+.role-browser-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 16px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--border);
+}
+
+.role-browser-bar h2 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-strong);
+}
+
+.role-browser-body {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: clamp(146px, 32%, 270px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.role-browser-sidebar {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  background: var(--chrome);
+  border-inline-end: 1px solid var(--border);
+}
+
+.role-browser-filter {
+  padding: 12px 10px 6px;
+}
+
+#role-browser-search {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+#role-browser-count,
+#role-browser-id,
+#role-browser-description,
+#role-browser-status,
+#role-browser-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#role-browser-count {
+  margin-top: 6px;
+}
+
+#role-browser-list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 8px;
+  overflow: auto;
+}
+
+#role-browser button {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--selected);
+  color: var(--text);
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#role-browser button:hover:not(:disabled) {
+  background: var(--dialog-hover-bg);
+  border-color: var(--muted);
+}
+
+#role-browser button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#role-browser :focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+#role-browser .role-browser-row {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#role-browser .role-browser-row[aria-pressed='true'] {
+  background: var(--selected);
+  border-color: var(--accent);
+  color: var(--text-strong);
+}
+
+#role-browser-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.role-browser-summary {
+  flex: none;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.role-browser-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.role-browser-heading h3 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-strong);
+  font-size: 19px;
+}
+
+#role-browser-id,
+#role-browser-description {
+  margin-top: 5px;
+}
+
+#role-browser-prompt {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  tab-size: 4;
+  font: 13px/1.65 Consolas, 'Microsoft JhengHei', monospace;
+  user-select: text;
+}
+
+#role-browser-prompt:focus-visible {
+  outline-offset: -2px;
+}
+
+#role-browser-empty {
+  padding: 16px;
+}
+
+#role-browser-status {
+  padding: 7px 16px;
+  min-height: 31px;
+  border-top: 1px solid var(--border);
 }
 
 /* 編輯器的工具列跟上面那條共用按鈕規則，只是自己排版。
@@ -2548,6 +2903,52 @@ html[data-theme='warm'] .session-item.active .session-dot {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar) transparent;
+}
+
+#node-settings {
+  width: min(480px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--chrome);
+  color: var(--text);
+}
+
+#node-settings::backdrop {
+  background: var(--backdrop);
+}
+
+#node-settings header,
+#node-settings form {
+  padding: 12px 16px;
+}
+
+#node-settings h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+#node-settings form {
+  display: flex;
+  justify-content: flex-end;
+}
+
+#node-settings #editor-props {
+  width: auto;
+  max-height: calc(100vh - 146px);
+  border: 0;
+  border-block: 1px solid var(--border);
+}
+
+#node-settings-done {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--selected);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
 }
 
 .props-title {

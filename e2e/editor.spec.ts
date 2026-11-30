@@ -17,7 +17,10 @@ test('在畫布上拉出一個工作流並存起來', async () => {
   rmSync(userData, { recursive: true, force: true });
   mkdirSync(userData, { recursive: true });
 
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], cwd: root });
+  const app = await electron.launch({
+    args: [join(root, 'out', 'main', 'workflow-app.js'), `--user-data-dir=${userData}`],
+    cwd: root,
+  });
   const window = await app.firstWindow();
   await window.waitForLoadState('domcontentloaded');
 

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { freshUserData } from './helpers';
 
 const root = join(__dirname, '..');
-const exePath = join(root, 'dist', 'win-unpacked', 'myterminal.exe');
+const exePath = join(root, 'dist', 'terminal', 'win-unpacked', 'myterminal.exe');
 const userData = freshUserData('packaged');
 
 /**

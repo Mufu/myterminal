@@ -85,6 +85,20 @@ describe('AssistantService 組出來的命令列', () => {
     expect(spawner.last().spec.args.slice(4, 6)).toEqual(['--model', 'haiku']);
   });
 
+  it('把目前的 CLI 金鑰放進助理的子行程環境', async () => {
+    let key = 'fake-first-key';
+    const s = new AssistantService(spawner, {
+      knowledgePath: 'C:/kb/ASSISTANT.md',
+      isClaudeLoggedIn: () => true,
+      env: () => ({ ANTHROPIC_API_KEY: key }),
+    });
+    await ask(s, line.result('sess-1'));
+    expect(spawner.last().spec.env).toEqual({ ANTHROPIC_API_KEY: 'fake-first-key' });
+    key = 'fake-second-key';
+    await ask(s, line.result('sess-1'));
+    expect(spawner.last().spec.env).toEqual({ ANTHROPIC_API_KEY: 'fake-second-key' });
+  });
+
   it('第二次問接續同一段對話 (--resume)，reset() 之後又是新的', async () => {
     const s = service();
     await ask(s, line.init('sess-1') + line.text('第一次') + line.result('sess-1'));

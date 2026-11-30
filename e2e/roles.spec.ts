@@ -129,7 +129,7 @@ test('重新啟動之後，設定檔那一列仍然貼著角色庫的角色', as
 });
 
 test('畫布的節點選得到角色庫的角色，資料夾不見之後存檔會擋下來', async () => {
-  const { app, window } = await launchApp(userData);
+  const { app, window } = await launchApp(userData, undefined, 'workflow');
   try {
     // 新節點預設放在最右邊那個節點的右側，1280 的預設視窗放不下，開大一點。
     await app.evaluate(({ BrowserWindow }) => {

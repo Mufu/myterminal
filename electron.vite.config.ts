@@ -6,7 +6,10 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin()],
     build: {
       rollupOptions: {
-        input: resolve(__dirname, 'src/main/index.ts'),
+        input: {
+          index: resolve(__dirname, 'src/main/index.ts'),
+          'workflow-app': resolve(__dirname, 'src/main/workflow-app.ts'),
+        },
       },
     },
   },

@@ -15,6 +15,10 @@ export const IPC = {
   list: 'session:list',
   startLog: 'session:start-log',
   stopLog: 'session:stop-log',
+  connectionDirectory: 'session:connection-directory',
+  pickConnectionDirectory: 'session:pick-directory',
+  readClipboardText: 'clipboard:read-text',
+  writeClipboardText: 'clipboard:write-text',
   listProfiles: 'profiles:list',
   saveProfile: 'profiles:save',
   removeProfile: 'profiles:remove',
@@ -26,6 +30,7 @@ export const IPC = {
   resumeWorkflow: 'workflow:resume',
   cancelWorkflow: 'workflow:cancel',
   workflowRuns: 'workflow:runs',
+  resolveWorkflowDirectory: 'workflow:resolve-directory',
   cliAuth: 'cli:auth',
   cliRefresh: 'cli:refresh',
   cliSettings: 'cli:settings',
@@ -54,6 +59,11 @@ export interface CreateSessionRequest {
   profile: ConnectionProfile;
   cols: number;
   rows: number;
+}
+
+export interface ConnectionDirectoryRequest {
+  cwd: string;
+  useHome: boolean;
 }
 
 export interface WriteRequest {

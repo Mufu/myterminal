@@ -7,8 +7,9 @@ import { ROLES } from '../shared/roles';
 
 type Listener = () => void;
 
-/** 中間那一塊顯示什麼：終端機，或是工作流的畫布編輯器。*/
-export type MainView = 'terminal' | 'editor';
+export type MainView = 'terminal' | 'editor' | 'roles';
+export const MAX_VISIBLE_TERMINALS = 4;
+export type TerminalPlacement = 'split' | 'background' | { replace: string };
 
 /**
  * AppState — renderer 端唯一的狀態來源，Observer。
@@ -94,18 +95,33 @@ export class AppState {
     return () => this.listeners.delete(listener);
   }
 
-  setSessions(sessions: SessionInfo[]): void {
+  setSessions(sessions: SessionInfo[], selectFallback = true): void {
     this._sessions = sessions;
     const alive = new Set(sessions.map((session) => session.id));
     this._visibleSessionIds = this._visibleSessionIds.filter(
       (id, index, ids) => alive.has(id) && ids.indexOf(id) === index,
-    ).slice(0, 4);
+    ).slice(0, MAX_VISIBLE_TERMINALS);
     // 作用中的工作階段不見了 (或還沒選) 就改選最後一個 —— 新建的通常在最後。
     if (!sessions.some((s) => s.id === this._activeSessionId)) {
-      this._activeSessionId = this._visibleSessionIds.at(-1) ?? sessions.at(-1)?.id ?? null;
+      this._activeSessionId = this._visibleSessionIds.at(-1)
+        ?? (selectFallback ? sessions.at(-1)?.id : undefined) ?? null;
     }
     this.ensureActiveVisible();
     this.notify();
+  }
+
+  placeSession(id: string, placement: TerminalPlacement): void {
+    if (placement === 'background' || !this._sessions.some((session) => session.id === id)) return;
+    if (typeof placement === 'object') {
+      const slot = this._visibleSessionIds.indexOf(placement.replace);
+      if (slot >= 0 && !this._visibleSessionIds.includes(id)) {
+        this._visibleSessionIds[slot] = id;
+        this._activeSessionId = id;
+        this.notify();
+        return;
+      }
+    }
+    this.addVisibleSession(id);
   }
 
   setActive(id: string): void {
@@ -131,7 +147,7 @@ export class AppState {
       this.setActive(id);
       return;
     }
-    if (this._visibleSessionIds.length >= 4) return;
+    if (this._visibleSessionIds.length >= MAX_VISIBLE_TERMINALS) return;
     this._visibleSessionIds.push(id);
     this._activeSessionId = id;
     this.notify();
@@ -151,7 +167,7 @@ export class AppState {
   private ensureActiveVisible(): boolean {
     const id = this._activeSessionId;
     if (!id || this._visibleSessionIds.includes(id)) return false;
-    if (this._visibleSessionIds.length < 4) {
+    if (this._visibleSessionIds.length < MAX_VISIBLE_TERMINALS) {
       this._visibleSessionIds.push(id);
     } else {
       // This only occurs after an external session refresh. Normal activation replaces
@@ -198,6 +214,10 @@ export class AppState {
 
   showEditor(): void {
     this.setView('editor');
+  }
+
+  showRoles(): void {
+    this.setView('roles');
   }
 
   showTerminal(): void {

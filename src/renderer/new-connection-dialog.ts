@@ -1,4 +1,5 @@
-import type { ConnectionProfile, SessionType, BaseShell } from '../shared/profile';
+import type { ConnectionProfile, SessionType } from '../shared/profile';
+import type { MyTerminalApi } from '../shared/api';
 import type { AgentKind, AgentPermission } from '../shared/agent';
 import { PERMISSION_LABELS, PERMISSIONS } from '../shared/agent';
 import type { RoleInfo } from '../shared/roles';
@@ -14,10 +15,11 @@ const $ = <T extends HTMLElement>(id: string): T => {
   return el as T;
 };
 
+export type NewConnectionType = Exclude<SessionType, 'wsl'>;
+
 /** 依類型決定要顯示哪一組欄位。*/
-const GROUP_FOR: Record<SessionType, string | null> = {
+const GROUP_FOR: Record<NewConnectionType, string | null> = {
   powershell: null,
-  wsl: 'wsl',
   ssh: 'ssh',
   claude: 'agent',
   codex: 'agent',
@@ -34,6 +36,10 @@ const GROUP_FOR: Record<SessionType, string | null> = {
 export class NewConnectionDialog implements DialogPort {
   private readonly dialog = $<HTMLDialogElement>('new-connection');
   private readonly typeSelect = $<HTMLSelectElement>('f-type');
+  private readonly cwd = $<HTMLInputElement>('f-cwd');
+  private readonly cwdLabel = $('f-cwd-label');
+  private readonly cwdPath = $<HTMLOutputElement>('f-cwd-path');
+  private readonly browse = $<HTMLButtonElement>('f-cwd-browse');
   private readonly errors = $<HTMLParagraphElement>('f-errors');
   private readonly saveProfile = $<HTMLInputElement>('f-save');
   private readonly roleName = $('f-agent-role-name');
@@ -41,15 +47,22 @@ export class NewConnectionDialog implements DialogPort {
 
   /** 選著的角色；沒選就是「無」(不套任何前置指示)。*/
   private role: RoleInfo | null = null;
+  private directoryRevision = 0;
 
   constructor(
     private readonly onCreate: (profile: ConnectionProfile, save: boolean) => void,
     /** 「選擇…」開出來的角色選擇器。*/
     private readonly picker: RolePickerPort,
+    private readonly api: Pick<MyTerminalApi, 'connectionDirectory' | 'pickConnectionDirectory'>,
     /** 目前的角色清單 (內建 + 角色庫)，驗證時要用。*/
     private readonly roles: () => readonly RoleInfo[] = () => ROLES,
   ) {
-    this.typeSelect.addEventListener('change', () => this.syncFields());
+    this.typeSelect.addEventListener('change', () => {
+      this.syncFields();
+      void this.refreshDirectory();
+    });
+    this.cwd.addEventListener('input', () => void this.refreshDirectory());
+    this.browse.addEventListener('click', () => void this.browseDirectory());
     this.fillPermissions();
     $('f-agent-role-pick').addEventListener('click', () =>
       this.picker.open(this.role?.id, (role) => this.setRole(role)),
@@ -81,14 +94,45 @@ export class NewConnectionDialog implements DialogPort {
     this.roleName.textContent = this.role ? roleTagText(this.role) : '無';
   }
 
-  open(): void {
+  open(type?: NewConnectionType): void {
+    if (type) {
+      this.typeSelect.value = type;
+      this.syncFields();
+    }
     this.errors.textContent = '';
     this.dialog.showModal();
+    void this.refreshDirectory();
     this.typeSelect.focus();
   }
 
-  private get type(): SessionType {
-    return this.typeSelect.value as SessionType;
+  private get type(): NewConnectionType {
+    return this.typeSelect.value as NewConnectionType;
+  }
+
+  private resolveDirectory(): Promise<string> {
+    return this.api.connectionDirectory({ cwd: this.cwd.value.trim(), useHome: this.type === 'agent' });
+  }
+
+  private async refreshDirectory(): Promise<void> {
+    this.cwdLabel.textContent = this.type === 'ssh' ? '本機工作目錄' : '工作目錄';
+    const revision = ++this.directoryRevision;
+    const path = await this.resolveDirectory().catch(() => '無法取得啟動目錄');
+    if (revision === this.directoryRevision && this.dialog.open) this.cwdPath.textContent = path;
+  }
+
+  private async browseDirectory(): Promise<void> {
+    this.browse.disabled = true;
+    try {
+      const path = await this.api.pickConnectionDirectory(await this.resolveDirectory());
+      if (!path || !this.dialog.open) return;
+      this.cwd.value = path;
+      void this.refreshDirectory();
+      this.cwd.focus();
+    } catch {
+      this.errors.textContent = '無法開啟資料夾選擇器';
+    } finally {
+      this.browse.disabled = false;
+    }
   }
 
   /** 切換類型時顯示對應欄位，並補上 agent 的預設啟動指令。*/
@@ -133,9 +177,6 @@ export class NewConnectionDialog implements DialogPort {
     const cwd = value('f-cwd') || undefined;
 
     switch (this.type) {
-      case 'wsl':
-        return { type: 'wsl', name, cwd, distro: value('f-distro') || undefined };
-
       case 'ssh':
         return {
           type: 'ssh',
@@ -154,7 +195,7 @@ export class NewConnectionDialog implements DialogPort {
           type: this.type,
           name,
           cwd,
-          baseShell: $<HTMLSelectElement>('f-base-shell').value as BaseShell,
+          baseShell: 'powershell',
           startupCommand: value('f-startup') || undefined,
         };
 

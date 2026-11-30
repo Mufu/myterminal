@@ -10,10 +10,9 @@ import type {
   WorkflowParamDef,
   WorkflowPort,
 } from '../shared/workflow';
-import { NODE_PORTS } from '../shared/workflow';
+import { NODE_PORTS, workflowRoot } from '../shared/workflow';
 import type { AgentKind, AgentPermission } from '../shared/agent';
 import { PERMISSIONS, PERMISSION_LABELS } from '../shared/agent';
-import type { BaseShell } from '../shared/profile';
 import { CLI_TYPES, TYPE_LABELS as CLI_LABELS } from '../shared/profile';
 import type { RoleInfo } from '../shared/roles';
 import { findRoleIn, roleTagText } from '../shared/roles';
@@ -67,12 +66,6 @@ export function promptHint(params: readonly WorkflowParamDef[]): string {
   return `可用 ${[...names, '{{<節點id>.text}}'].join('、')}`;
 }
 
-/** 「手動操作」要在哪個終端機裡開；跟新連接對話框的「基礎 shell」同一組。*/
-const SHELL_OPTIONS: Array<[string, string]> = [
-  ['powershell', 'PowerShell'],
-  ['wsl', 'WSL'],
-];
-
 /**
  * 連線是一條立方貝茲：兩端都先水平拉出去，看起來才像接線而不是折線。
  * 控制點跟著水平距離縮放 —— 固定值在節點靠得很近時 (內建範本相鄰兩個節點
@@ -107,6 +100,7 @@ export function nodeSummary(node: WorkflowNode): string {
 /** 畫布上的動作交給誰做；View 自己不知道怎麼存檔也不知道怎麼切畫面。*/
 export interface EditorHandlers {
   close(): void;
+  pickDirectory(defaultPath?: string): Promise<string | null>;
   save(): void;
   saveAndRun(): void;
   remove(): void;
@@ -145,6 +139,8 @@ export class WorkflowEditorView {
   private readonly viewport = $('editor-viewport');
   private readonly svg = document.getElementById('editor-edges') as unknown as SVGSVGElement;
   private readonly propsPanel = $('editor-props');
+  private readonly settings = $<HTMLDialogElement>('node-settings');
+  private readonly settingsContent = $('node-settings-content');
   private readonly errorBox = $('editor-errors');
   private readonly nameInput = $<HTMLInputElement>('editor-name');
   private readonly picker = $<HTMLSelectElement>('editor-workflow');
@@ -158,6 +154,7 @@ export class WorkflowEditorView {
   private propsKey = '';
   /** 拖曳中不重畫，不然手上的卡片會被換掉。*/
   private drag: Drag | null = null;
+  private lastNodeClick?: { id: string; workflowId: string; time: number; x: number; y: number };
   private errorTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -201,12 +198,16 @@ export class WorkflowEditorView {
     this.canvas.addEventListener('pointermove', (event) => this.onPointerMove(event));
     this.canvas.addEventListener('pointerup', (event) => this.onPointerUp(event));
     this.canvas.addEventListener('pointercancel', () => this.cancelDrag());
+    this.settings.addEventListener('close', () => {
+      if (!this.settings.open) $('editor-body').append(this.propsPanel);
+    });
     document.addEventListener('keydown', (event) => this.onKeyDown(event));
 
     this.model.subscribe(() => this.render());
     // 執行的狀態不是編輯的內容，所以只重畫覆蓋層與屬性面板，
     // 不動 model 也不弄髒它。
     this.state.subscribe(() => {
+      if (this.state.view !== 'editor' && this.settings.open) this.settings.close();
       this.renderRun();
       this.renderProps();
     });
@@ -428,6 +429,7 @@ export class WorkflowEditorView {
     const card = target.closest<HTMLElement>('.wf-node');
     if (card?.dataset.id) return this.startNodeDrag(event, card.dataset.id);
 
+    this.lastNodeClick = undefined;
     const edge = target.closest<SVGPathElement>('.wf-edge-hit');
     if (edge?.dataset.index) {
       this.model.select({ kind: 'edge', index: Number(edge.dataset.index) });
@@ -501,9 +503,14 @@ export class WorkflowEditorView {
     if (drag.kind === 'node') {
       // 只是點一下 (位置沒變) 就不要把工作流弄髒。
       const node = this.model.node(drag.id);
-      const moved = node && (node.position.x !== drag.x || node.position.y !== drag.y);
-      if (moved) this.model.moveNode(drag.id, { x: drag.x, y: drag.y });
-      else this.render();
+      const moved = node && Math.hypot(node.position.x - drag.x, node.position.y - drag.y) > 4;
+      if (moved) {
+        this.lastNodeClick = undefined;
+        this.model.moveNode(drag.id, { x: drag.x, y: drag.y });
+      } else {
+        this.render();
+        this.clickNode(drag.id, event);
+      }
       return;
     }
 
@@ -520,6 +527,7 @@ export class WorkflowEditorView {
   private cancelDrag(): void {
     if (this.drag?.kind === 'wire') this.drag.path.remove();
     this.drag = null;
+    this.lastNodeClick = undefined;
     this.render();
   }
 
@@ -533,8 +541,33 @@ export class WorkflowEditorView {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
+  private clickNode(id: string, event: PointerEvent): void {
+    const workflowId = this.model.definition.id;
+    const previous = this.lastNodeClick;
+    // 拖曳使用 pointer capture，卡片也會重畫，所以在放開滑鼠時判定同一張卡片的連點。
+    if (previous?.id === id && previous.workflowId === workflowId
+      && event.timeStamp - previous.time <= 500
+      && Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= 8) {
+      this.lastNodeClick = undefined;
+      this.openNodeSettings(id);
+      return;
+    }
+    this.lastNodeClick = { id, workflowId, time: event.timeStamp, x: event.clientX, y: event.clientY };
+  }
+
+  private openNodeSettings(id: string): void {
+    const node = this.model.node(id);
+    if (!node || this.settings.open) return;
+    this.model.select({ kind: 'node', id: node.id });
+    $('node-settings-title').textContent = `${TYPE_LABELS[node.type]}設定`;
+    this.settingsContent.append(this.propsPanel);
+    this.settings.showModal();
+    this.propsPanel.scrollTop = 0;
+    $<HTMLInputElement>(node.type === 'start' ? 'props-root-dir' : 'props-label').focus();
+  }
+
   private onKeyDown(event: KeyboardEvent): void {
-    if (this.root.hidden) return;
+    if (this.root.hidden || document.querySelector('dialog[open]')) return;
     if (event.key !== 'Delete' && event.key !== 'Backspace') return;
     const focused = document.activeElement?.tagName ?? '';
     if (focused === 'INPUT' || focused === 'TEXTAREA' || focused === 'SELECT') return;
@@ -563,7 +596,7 @@ export class WorkflowEditorView {
     if (!selection) {
       this.paramsProps();
       this.propsPanel.appendChild(
-        note('拖拉節點換位置；從右側的出口拉到另一個節點的左側入口就是一條連線；選起來按 Delete 刪掉。'),
+        note('雙擊節點開啟設定。拖曳可移動節點，從右側出口拉到另一個節點的左側入口可建立連線。'),
       );
       return;
     }
@@ -585,13 +618,31 @@ export class WorkflowEditorView {
 
     this.propsPanel.append(
       title(`${TYPE_LABELS[node.type]}：${id}`),
-      note(`在提示裡用 {{${id}.text}} 取得它的輸出`),
       row('名稱', input(node.label, (value) => this.model.updateNode(id, { label: value }), 'props-label')),
     );
 
+    if (node.type === 'start') this.startProps(node.id, node.config?.rootDir ?? '');
     if (node.type === 'agent') this.agentProps(node.id, node.config);
     if (node.type === 'condition') this.conditionProps(node.id, node.config);
     if (node.type === 'approval') this.approvalProps(node.id, node.config);
+  }
+
+  private startProps(id: string, root: string): void {
+    const update = (rootDir: string): void => this.model.updateNode(id, { config: { rootDir } });
+    const field = input(root, update, 'props-root-dir');
+    field.placeholder = '完整路徑或 {{params.cwd}}';
+    this.propsPanel.append(
+      row('根目錄', field),
+      actions([['props-root-browse', '瀏覽…', () => {
+        const value = field.value.trim();
+        void this.handlers.pickDirectory(value.includes('{{') ? undefined : value || undefined).then((path) => {
+          if (!path) return;
+          field.value = path;
+          update(path);
+        }).catch(() => this.flash('無法開啟資料夾選擇器'));
+      }]]),
+      note('Agent 可以使用根目錄或其子資料夾。使用 {{params.cwd}} 時，根目錄會在執行時填寫。'),
+    );
   }
 
   /**
@@ -702,6 +753,8 @@ export class WorkflowEditorView {
       .filter((n) => n.type === 'agent' && n.id !== id)
       .map((n) => [n.id, n.id] as [string, string]);
 
+    const cwd = input(config.cwd ?? '', (value) => this.model.updateNode(id, { config: { cwd: value } }), 'props-cwd');
+    if (workflowRoot(this.model.definition) !== undefined) cwd.placeholder = '留空使用根目錄，或填子資料夾';
     this.propsPanel.append(
       row('執行者', kind),
       row('角色', role),
@@ -714,10 +767,7 @@ export class WorkflowEditorView {
         ),
       ),
       note(promptHint(this.model.params)),
-      row(
-        '工作目錄',
-        input(config.cwd ?? '', (value) => this.model.updateNode(id, { config: { cwd: value } }), 'props-cwd'),
-      ),
+      row('工作目錄', cwd),
       row(
         '權限',
         select(
@@ -757,22 +807,19 @@ export class WorkflowEditorView {
 
     this.propsPanel.append(
       title('手動操作'),
-      row(
-        '終端機',
-        select(
-          SHELL_OPTIONS,
-          config.shell ?? 'powershell',
-          (value) => this.model.updateNode(id, { config: { shell: value as BaseShell } }),
-          'props-shell',
-        ),
-      ),
       actions(
         [
-          ['props-open-shell', '開終端機', () => this.handlers.openShell(id)],
+          ['props-open-shell', '開終端機', () => {
+            if (this.settings.open) this.settings.close();
+            this.handlers.openShell(id);
+          }],
           [
             'props-open-cli',
             `開終端機並啟動 ${CLI_LABELS[config.kind]}`,
-            () => this.handlers.openCli(id),
+            () => {
+              if (this.settings.open) this.settings.close();
+              this.handlers.openCli(id);
+            },
           ],
           ['props-copy-prompt', '複製提示', () => this.handlers.copyPrompt(id)],
         ],

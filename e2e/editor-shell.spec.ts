@@ -28,7 +28,10 @@ function userDataFor(name: string): string {
 }
 
 async function launch(userData: string): Promise<{ app: ElectronApplication; window: Page }> {
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], cwd: root });
+  const app = await electron.launch({
+    args: [join(root, 'out', 'main', 'workflow-app.js'), `--user-data-dir=${userData}`],
+    cwd: root,
+  });
   const window = await app.firstWindow();
   await window.waitForLoadState('domcontentloaded');
   await app.evaluate(({ BrowserWindow }) => {
@@ -54,6 +57,8 @@ test('節點的手動操作：開終端機、複製提示、開終端機並啟�
     // 1. 畫布上放一個 agent 節點，工作目錄寫死成那個目錄
     await window.click('#btn-workflow-edit');
     await expect(window.locator('#workflow-editor')).toBeVisible();
+    await window.click(`${card('start')} .wf-node-body`);
+    await window.fill('#props-root-dir', realWorkDir);
     await window.click('#btn-add-agent');
     await window.click(`${card('agent-1')} .wf-node-body`);
 
@@ -63,7 +68,7 @@ test('節點的手動操作：開終端機、複製提示、開終端機並啟�
     // 工程師的預設權限是可修改檔案。
     await expect(window.locator('#props-permission')).toHaveValue('edit');
     // 預設在 PowerShell 裡開。
-    await expect(window.locator('#props-shell')).toHaveValue('powershell');
+    await expect(window.locator('#props-shell')).toHaveCount(0);
     // 選起來的卡片上也有同一組動作。
     await expect(window.locator(`${card('agent-1')} .wf-open-shell`)).toBeVisible();
     await shot(window, 'props');
@@ -134,7 +139,7 @@ test('工作目錄代不出來時先問一次，取消就什麼都不開', async
     await window.click('#btn-add-agent');
     await window.click(`${card('agent-1')} .wf-node-body`);
     // 新節點的預設工作目錄就是 {{params.cwd}}，而這份工作流還沒跑過。
-    await expect(window.locator('#props-cwd')).toHaveValue('{{params.cwd}}');
+    await expect(window.locator('#props-cwd')).toHaveValue('');
 
     await window.click('#props-open-shell');
     await expect(window.locator('#cwd-prompt')).toBeVisible();

@@ -1,6 +1,6 @@
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
-import type { TerminalPort } from './ports';
+import type { ClipboardPort, TerminalPort } from './ports';
 import { THEMES } from './theme';
 import type { ThemeStore } from './theme';
 
@@ -8,7 +8,10 @@ export interface TerminalHandlers {
   onInput(data: string): void;
   onResize(cols: number, rows: number): void;
   onActivate(): void;
+  onHide(): void;
 }
+
+export const DEFAULT_TERMINAL_FONT_SIZE = 14;
 
 /**
  * TerminalView：一個工作階段對應一個 xterm.js Terminal。
@@ -21,6 +24,7 @@ export interface TerminalHandlers {
 export class TerminalView implements TerminalPort {
   private readonly pane: HTMLDivElement;
   private readonly title: HTMLButtonElement;
+  private readonly hideButton: HTMLButtonElement;
   private readonly host: HTMLDivElement;
   private readonly term: Terminal;
   private readonly fit = new FitAddon();
@@ -29,6 +33,7 @@ export class TerminalView implements TerminalPort {
   private readonly observer: ResizeObserver;
   private readonly menu: HTMLDivElement;
   private readonly notice: HTMLDivElement;
+  private pendingFontSize?: number;
   private readonly dismissMenu = (event: PointerEvent): void => {
     if (!this.menu.contains(event.target as Node)) this.menu.hidden = true;
   };
@@ -40,7 +45,13 @@ export class TerminalView implements TerminalPort {
     this.focus();
   };
 
-  constructor(parent: HTMLElement, handlers: TerminalHandlers, theme: ThemeStore) {
+  constructor(
+    parent: HTMLElement,
+    handlers: TerminalHandlers,
+    theme: ThemeStore,
+    fontSize: number,
+    private readonly clipboard: ClipboardPort,
+  ) {
     this.pane = document.createElement('div');
     this.pane.className = 'terminal-pane';
     this.pane.hidden = true;
@@ -52,20 +63,30 @@ export class TerminalView implements TerminalPort {
       handlers.onActivate();
       this.focus();
     });
-    this.pane.addEventListener('pointerdown', handlers.onActivate, true);
-    // A keyboard user can Tab into a different pane without producing pointer events.
-    this.pane.addEventListener('focusin', handlers.onActivate);
+    const header = document.createElement('div');
+    header.className = 'terminal-pane-header';
+    this.hideButton = document.createElement('button');
+    this.hideButton.type = 'button';
+    this.hideButton.className = 'terminal-pane-hide';
+    this.hideButton.textContent = '移出畫面';
+    this.hideButton.addEventListener('click', handlers.onHide);
+    const activate = (event: Event): void => {
+      if (event.target !== this.hideButton) handlers.onActivate();
+    };
+    this.pane.addEventListener('pointerdown', activate, true);
+    this.pane.addEventListener('focusin', activate);
+    header.append(this.title, this.hideButton);
     const body = document.createElement('div');
     body.className = 'terminal-pane-body';
     this.host = document.createElement('div');
     this.host.className = 'term-host';
     body.appendChild(this.host);
-    this.pane.append(this.title, body);
+    this.pane.append(header, body);
     parent.appendChild(this.pane);
 
     this.term = new Terminal({
       fontFamily: '"Cascadia Mono", Consolas, "Microsoft JhengHei", monospace',
-      fontSize: 13.5,
+      fontSize,
       cursorBlink: true,
       scrollback: 5000,
       // xterm 畫的是 canvas，吃不到 CSS 變數，顏色只能用 JS 給。
@@ -99,10 +120,11 @@ export class TerminalView implements TerminalPort {
     this.menu.hidden = true;
     const copy = document.createElement('button');
     copy.type = 'button';
-    copy.textContent = '複製';
+    copy.textContent = '複製選取文字';
+    let menuSelection = '';
     copy.addEventListener('click', () => {
       this.menu.hidden = true;
-      void this.copySelection();
+      void this.copySelection(menuSelection);
     });
     const paste = document.createElement('button');
     paste.type = 'button';
@@ -120,14 +142,15 @@ export class TerminalView implements TerminalPort {
     this.host.addEventListener('contextmenu', (event) => {
       event.preventDefault();
       handlers.onActivate();
-      copy.disabled = !this.term.hasSelection();
+      menuSelection = this.term.getSelection();
+      copy.disabled = !menuSelection;
       const bounds = body.getBoundingClientRect();
       const menuWidth = 110;
       const menuHeight = 76;
       this.menu.style.left = `${Math.max(0, Math.min(event.clientX - bounds.left, bounds.width - menuWidth))}px`;
       this.menu.style.top = `${Math.max(0, Math.min(event.clientY - bounds.top, bounds.height - menuHeight))}px`;
       this.menu.hidden = false;
-    });
+    }, { capture: true });
     document.addEventListener('pointerdown', this.dismissMenu, true);
     document.addEventListener('keydown', this.dismissMenuOnEscape, true);
     this.observer = new ResizeObserver(() => this.resize());
@@ -152,6 +175,10 @@ export class TerminalView implements TerminalPort {
    */
   show(): void {
     this.pane.hidden = false;
+    if (this.pendingFontSize !== undefined) {
+      this.term.options.fontSize = this.pendingFontSize;
+      this.pendingFontSize = undefined;
+    }
     this.resize();
   }
 
@@ -167,9 +194,19 @@ export class TerminalView implements TerminalPort {
     if (force) this.onResize(this.term.cols, this.term.rows);
   }
 
+  setFontSize(size: number): void {
+    if (this.pane.hidden) {
+      this.pendingFontSize = size;
+      return;
+    }
+    this.term.options.fontSize = size;
+    this.resize();
+  }
+
   setLabel(label: string): void {
     this.title.textContent = label;
     this.title.title = label;
+    this.hideButton.setAttribute('aria-label', `將 ${label} 移出畫面`);
   }
 
   setSessionId(id: string): void {
@@ -207,14 +244,13 @@ export class TerminalView implements TerminalPort {
     this.term.focus();
   }
 
-  private async copySelection(): Promise<void> {
-    const text = this.term.getSelection();
+  private async copySelection(text = this.term.getSelection()): Promise<void> {
     if (!text) {
       this.focus();
       return;
     }
     try {
-      await navigator.clipboard.writeText(text);
+      await this.clipboard.writeText(text);
     } catch {
       this.showClipboardError('無法複製文字。請確認系統允許剪貼簿存取。');
     } finally {
@@ -224,7 +260,7 @@ export class TerminalView implements TerminalPort {
 
   private async pasteClipboard(): Promise<void> {
     try {
-      const text = await navigator.clipboard.readText();
+      const text = await this.clipboard.readText();
       if (text) this.paste(text);
     } catch {
       this.showClipboardError('無法讀取剪貼簿。請確認系統允許剪貼簿存取。');

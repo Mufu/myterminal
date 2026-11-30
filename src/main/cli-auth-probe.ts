@@ -98,15 +98,16 @@ function probe(
       stderr += chunk;
     });
     child.onExit((exitCode) => {
+      // codex 把狀態印在 stderr，不同版本也可能用非零離開碼表示尚未登入。
+      const output = stdout.trim() ? stdout : stderr;
       if (exitCode === 0) {
-        // codex 把那一行印在 stderr (claude 是 stdout)，所以 stdout 是空的就看 stderr。
-        finish(parse(stdout.trim() ? stdout : stderr));
+        finish(parse(output));
         return;
       }
-      // spawn 失敗是 ENOENT (見 NodeProcessSpawner)，cmd.exe 找不到命令則是 9009。
-      const missing =
-        missingOnFailure || stderr.includes('ENOENT') || exitCode === CMD_NOT_FOUND;
-      finish(missing ? MISSING : UNKNOWN_AUTH);
+      // cmd.exe 找不到指令時可能以 1 結束，錯誤開頭仍會引述原指令。
+      const missingCommand = spec.file === 'cmd.exe' && stderr.trimStart().startsWith(`'${spec.args[1]}' `);
+      const missing = missingOnFailure || stderr.includes('ENOENT') || exitCode === CMD_NOT_FOUND || missingCommand;
+      finish(missing ? MISSING : parse(output));
     });
   }).catch(() => UNKNOWN_AUTH);
 }

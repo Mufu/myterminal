@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { join } from 'node:path';
+import { writeFileSync } from 'node:fs';
 import { expectAlive, freshUserData, launchApp, root } from './helpers';
 
 /** 這一份 spec 的重點就是「關掉再開還在」，所以 userData 只清一次。*/
@@ -50,7 +51,7 @@ test('CLI 設定：存了 API 金鑰之後晶片換字，重開還在，清除�
 
   await expect(first.window.locator('#cli-errors')).toHaveText('');
   await expect(first.window.locator('#cli-claude')).toHaveText('Claude · API 金鑰');
-  await expect(first.window.locator('#cli-claude-status')).toHaveText('API 金鑰');
+  await expect(first.window.locator('#cli-claude-status')).toHaveText('金鑰已儲存');
   // 存完之後那一格回到空的，只剩提示字 —— 金鑰不會被畫回畫面上。
   await expect(first.window.locator('#cli-claude-key')).toHaveValue('');
   await expect(first.window.locator('#cli-claude-key')).toHaveAttribute('placeholder', '已儲存');
@@ -62,7 +63,7 @@ test('CLI 設定：存了 API 金鑰之後晶片換字，重開還在，清除�
 
   // 2. 重開：設定還在，金鑰格顯示「已儲存」
   const second = await open();
-  await expect(second.window.locator('#cli-claude')).toHaveText('Claude · API 金鑰');
+  await expect(second.window.locator('#cli-claude')).toHaveText('Claude · API 金鑰', { timeout: 20_000 });
   await openSettings(second.window);
   await expect(second.window.locator('#cli-claude-mode-apiKey')).toBeChecked();
   await expect(second.window.locator('#cli-claude-key')).toHaveAttribute('placeholder', '已儲存');
@@ -81,7 +82,7 @@ test('CLI 設定：存了 API 金鑰之後晶片換字，重開還在，清除�
   await second.app.close();
 });
 
-test('OpenCode 只有 API 金鑰，沒有「登入」；Muse 兩種基礎 shell 都選得到', async () => {
+test('OpenCode 提供免費模型與自訂供應商，Muse 使用 PowerShell', async () => {
   const { app, window, dialogs } = await open();
 
   // 「重新偵測」就在頁尾那一行裡面，但它不可以順便把「CLI 設定」打開。
@@ -94,7 +95,9 @@ test('OpenCode 只有 API 金鑰，沒有「登入」；Muse 兩種基礎 shell 
   await openSettings(window);
 
   // OpenCode：沒有登入的單選鈕，也沒有「登入」按鈕。
-  await expect(window.locator('#cli-opencode-mode-apiKey')).toBeChecked();
+  await expect(window.locator('#cli-settings .cli-row:visible')).toHaveCount(1);
+  await window.selectOption('#cli-provider-picker', 'opencode');
+  await expect(window.locator('#cli-opencode-provider')).toHaveValue('opencode');
   await expect(window.locator('#cli-opencode-mode-login')).toHaveCount(0);
   await expect(window.locator('#cli-opencode-login')).toHaveCount(0);
   // 另外三支有。
@@ -104,13 +107,15 @@ test('OpenCode 只有 API 金鑰，沒有「登入」；Muse 兩種基礎 shell 
   }
 
   // 沒填金鑰就存：錯誤留在對話框裡，不會默默失敗。
+  await window.selectOption('#cli-opencode-provider', 'anthropic');
+  await expect(window.locator('#cli-opencode-model')).toBeVisible();
   await window.click('#cli-opencode-save');
   await expect(window.locator('#cli-errors')).toHaveText('請輸入 API 金鑰');
 
-  // 免費模型那一家不必金鑰：那一格收起來、型號自動填好，空著也存得進去。
+  // 免費模型使用預設型號，金鑰和型號欄位都收起來。
   await window.selectOption('#cli-opencode-provider', 'opencode');
   await expect(window.locator('#cli-opencode-key-row')).toBeHidden();
-  await expect(window.locator('#cli-opencode-model')).toHaveValue('mimo-v2.5-free');
+  await expect(window.locator('#cli-opencode-model')).toBeHidden();
   await window.click('#cli-opencode-save');
   await expect(window.locator('#cli-errors')).toHaveText('');
 
@@ -118,16 +123,61 @@ test('OpenCode 只有 API 金鑰，沒有「登入」；Muse 兩種基礎 shell 
   await window.click('#cli-close');
   await expect(window.locator('#cli-settings')).toBeHidden();
 
-  // Muse 在 Windows 上是原生執行，基礎 shell 兩種都選得到。
+  // Muse 使用 PowerShell，只需確認啟動指令。
   await window.click('#btn-new');
   await window.selectOption('#f-type', 'muse');
-  await expect(window.locator('#f-base-shell option[value="powershell"]')).not.toBeDisabled();
-  await window.selectOption('#f-base-shell', 'powershell');
-  await expect(window.locator('#f-base-shell')).toHaveValue('powershell');
+  await expect(window.locator('#f-base-shell')).toHaveCount(0);
+  await expect(window.locator('#f-startup')).toHaveValue('muse');
   await window.click('#f-cancel');
 
   await expect(window.locator('.session-item')).toHaveCount(0);
   await expectAlive(app, window);
   expect(dialogs).toEqual([]);
   await app.close();
+});
+
+test('快速開啟未登入的 Codex，登入後在原格接續', async () => {
+  test.setTimeout(90_000);
+  const isolated = freshUserData('cli-quick-login');
+  writeFileSync(join(isolated, 'codex.cmd'), [
+    '@echo off',
+    'if "%~2"=="status" (',
+    '  if exist "%~dp0signed-in" (',
+    '    echo Logged in using ChatGPT',
+    '    exit /b 0',
+    '  )',
+    '  echo Not logged in',
+    '  exit /b 1',
+    ')',
+    'if "%~1"=="login" (',
+    '  echo completed>"%~dp0signed-in"',
+    '  exit /b 0',
+    ')',
+    'echo CODEX_INTERACTIVE_OK',
+  ].join('\r\n'));
+  const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === 'path') ?? 'Path';
+  const { app, window } = await launchApp(isolated, {
+    [pathKey]: `${isolated};${process.env[pathKey] ?? ''}`,
+  });
+  try {
+    await expect(window.locator('#cli-codex')).toHaveText('Codex · 未登入', { timeout: 20_000 });
+    await window.click('#btn-first-pane');
+    await window.click('#quick-launch [data-launch="codex"]');
+    await expect(window.locator('#cli-provider-picker')).toHaveValue('codex');
+    await expect(window.locator('#cli-open-terminal')).toBeDisabled();
+    await window.click('#cli-codex-login');
+    await expect(window.locator('#cli-settings')).toBeHidden();
+    await expect(window.locator('#continue-cli-launch')).toBeEnabled({ timeout: 25_000 });
+    await window.click('#continue-cli-launch');
+    const active = window.locator('.terminal-pane.active:not([hidden])');
+    await expect(active.locator('.xterm-rows')).toContainText('CODEX_INTERACTIVE_OK', { timeout: 25_000 });
+    await expect(window.locator('.terminal-pane:not([hidden])')).toHaveCount(1);
+
+    await window.click('#btn-quick-launch');
+    await window.click('#quick-launch [data-launch="codex"]');
+    await expect(window.locator('#cli-settings')).toBeHidden();
+    await expect(window.locator('.terminal-pane:not([hidden])')).toHaveCount(2);
+  } finally {
+    await app.close();
+  }
 });

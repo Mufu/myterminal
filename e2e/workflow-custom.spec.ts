@@ -165,8 +165,9 @@ function seededUserData(name: string): string {
   return dir;
 }
 
-async function launch(userData: string): Promise<Launched> {
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], cwd: root });
+async function launch(userData: string, kind: 'workflow' | 'terminal' = 'workflow'): Promise<Launched> {
+  const entry = kind === 'workflow' ? join(root, 'out', 'main', 'workflow-app.js') : '.';
+  const app = await electron.launch({ args: [entry, `--user-data-dir=${userData}`], cwd: root });
   const window = await app.firstWindow();
   await window.waitForLoadState('domcontentloaded');
   await app.evaluate(({ BrowserWindow }) => {
@@ -367,7 +368,7 @@ test('E：節點的角色會變成 CLI 的前置指示', async () => {
 test('F：Agent 任務選了角色，CLI 也吃得到', async () => {
   test.setTimeout(360_000);
   const work = workDir('role-dialog');
-  const { app, window } = await launch(seededUserData('role-dialog'));
+  const { app, window } = await launch(seededUserData('role-dialog'), 'terminal');
 
   try {
     await window.click('#btn-new');

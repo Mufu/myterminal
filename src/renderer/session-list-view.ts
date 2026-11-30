@@ -65,7 +65,10 @@ export class SessionListView {
       item.classList.toggle('exited', !running);
       item.classList.toggle('in-split', this.state.visibleSessionIds.includes(session.id));
       item.dataset.id = session.id;
-      item.addEventListener('click', () => this.state.setActive(session.id));
+      item.addEventListener('click', () => {
+        this.state.showTerminal();
+        this.state.setActive(session.id);
+      });
 
       const dot = document.createElement('span');
       dot.className = `session-dot ${session.state}`;

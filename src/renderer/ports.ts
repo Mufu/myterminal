@@ -2,7 +2,7 @@ import type { RoleInfo } from '../shared/roles';
 
 /**
  * Command 需要的最小介面 (Port)。
- * 正式環境由 xterm.js / navigator.clipboard / <dialog> / <textarea> 實作，
+ * 正式環境由 xterm.js / 系統剪貼簿 / <dialog> / <textarea> 實作，
  * 測試則注入假物件，因此工具列行為完全可以離開瀏覽器被驗證。
  */
 

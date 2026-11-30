@@ -1,5 +1,5 @@
 import type { WorkflowDefinition, WorkflowInfo } from '../../shared/workflow';
-import { paramsOf } from '../../shared/workflow';
+import { workflowRunParams } from '../../shared/workflow';
 import { findTemplate, templateInfos } from './templates';
 import type { WorkflowStore } from './workflow-store';
 
@@ -12,7 +12,7 @@ export function listWorkflows(store: WorkflowStore): WorkflowInfo[] {
     id: definition.id,
     name: definition.name,
     description: definition.description,
-    params: paramsOf(definition),
+    params: workflowRunParams(definition),
     builtin: false,
   }));
   return [...templateInfos(), ...custom];

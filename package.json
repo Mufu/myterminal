@@ -6,8 +6,10 @@
   "private": true,
   "scripts": {
     "dev": "electron-vite dev",
+    "dev:workflow": "electron-vite dev --entry out/main/workflow-app.js",
     "build": "electron-vite build",
     "start": "electron-vite preview",
+    "start:workflow": "electron-vite preview --entry out/main/workflow-app.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -15,7 +17,8 @@
     "e2e:ssh": "npm run build && node scripts/e2e-ssh.mjs",
     "e2e:agent": "npm run build && node scripts/e2e-agent.mjs",
     "e2e:workflow": "npm run build && node scripts/e2e-workflow.mjs",
-    "dist": "electron-vite build && electron-builder --win"
+    "dist": "electron-vite build && electron-builder --win",
+    "dist:workflow": "electron-vite build && electron-builder --config electron-builder.workflow.yml --win"
   },
   "dependencies": {
     "@langchain/core": "1.2.10",

@@ -32,9 +32,11 @@ export class CwdPromptDialog {
     });
   }
 
-  ask(onOk: (cwd: string) => void): void {
+  ask(onOk: (cwd: string) => void, options?: { title: string; hint: string }): void {
     this.pending = onOk;
     this.errors.textContent = '';
+    $('cwd-title').textContent = options?.title ?? '工作目錄';
+    $('cwd-hint').textContent = options?.hint ?? '請指定要開啟終端機的工作目錄。';
     this.input.value = lastCwd();
     this.dialog.showModal();
     this.input.focus();

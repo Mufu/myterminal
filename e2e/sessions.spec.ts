@@ -71,15 +71,16 @@ test('WSL：預設發行版與指定 Ubuntu 都會進到 $ 提示字元，uname 
   const { app, window, dialogs } = await open();
 
   // 1. 發行版留空
-  await newSession(window, 'wsl');
+  await window.evaluate(() => globalThis.window.myterminal.createSession({ type: 'wsl' }, 80, 24));
   await expect(activeRows(window)).toContainText('$', { timeout: 40_000 });
   await runInTerminal(window, 'uname -a');
   await expect(activeRows(window)).toContainText('Linux', { timeout: 20_000 });
 
   // 2. 指定 Ubuntu
-  await newSession(window, 'wsl', async () => {
-    await window.fill('#f-distro', 'Ubuntu');
-  });
+  await window.evaluate(() =>
+    globalThis.window.myterminal.createSession({ type: 'wsl', distro: 'Ubuntu' }, 80, 24),
+  );
+  await window.locator('.session-item').last().click();
   await expect(activeRows(window)).toContainText('$', { timeout: 40_000 });
   await runInTerminal(window, 'uname -a');
   await expect(activeRows(window)).toContainText('Linux', { timeout: 20_000 });
@@ -148,7 +149,6 @@ test('Claude 互動工作階段：TUI 起得來，✕ 關得掉，app 還活著'
   const { app, window, dialogs } = await open();
 
   await newSession(window, 'claude', async () => {
-    await window.selectOption('#f-base-shell', 'powershell');
   });
 
   // 不送任何提示，只等 TUI 畫出來 (v2 的橫幅一定有這一行)。
@@ -171,7 +171,6 @@ test('Muse 互動工作階段：TUI 起得來，✕ 關得掉，app 還活著', 
   // Muse Code 在 Windows 上有原生安裝 (%LOCALAPPDATA%\Programs\muse)，
   // 所以基礎 shell 就是 PowerShell。
   await newSession(window, 'muse', async () => {
-    await window.selectOption('#f-base-shell', 'powershell');
   });
 
   // 沒有憑證時 muse 起來是「Log in with browser / Set an API key」那一頁，
@@ -193,7 +192,6 @@ test('OpenCode 互動工作階段：TUI 起得來，✕ 關得掉，app 還活�
   const { app, window, dialogs } = await open();
 
   await newSession(window, 'opencode', async () => {
-    await window.selectOption('#f-base-shell', 'powershell');
   });
 
   // 沒有憑證 (opencode auth list 是 0) 也照樣進得了 TUI，
@@ -215,7 +213,6 @@ test('Codex 互動工作階段：TUI 起得來，✕ 關得掉，app 還活著',
   const { app, window, dialogs } = await open();
 
   await newSession(window, 'codex', async () => {
-    await window.selectOption('#f-base-shell', 'powershell');
   });
 
   // codex 起來之後可能直接是輸入框，也可能先問要不要更新；兩種都算起來了。

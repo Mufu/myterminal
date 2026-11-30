@@ -196,13 +196,13 @@ describe('loginProfile', () => {
     expect(loginProfile('claude')).toMatchObject({
       type: 'claude',
       baseShell: 'powershell',
-      startupCommand: 'claude auth login',
+      startupCommand: 'claude auth login; exit $LASTEXITCODE',
     });
-    expect(loginProfile('codex')).toMatchObject({ startupCommand: 'codex login' });
+    expect(loginProfile('codex')).toMatchObject({ startupCommand: 'codex login; exit $LASTEXITCODE' });
     // Muse 在 Windows 上有原生安裝，登入不必進 WSL。
     expect(loginProfile('muse')).toMatchObject({
       baseShell: 'powershell',
-      startupCommand: 'muse login',
+      startupCommand: 'muse login; exit $LASTEXITCODE',
     });
   });
 

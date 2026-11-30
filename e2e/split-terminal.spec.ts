@@ -216,3 +216,67 @@ test('four panes keep independent input targets, clipboard shortcuts, and layout
   expect(dialogs).toEqual([]);
   await app.close();
 });
+
+test('快速開啟四格、背景工作階段和 10–16 px 字級', async () => {
+  test.setTimeout(120_000);
+  const isolated = freshUserData('quick-terminal');
+  const first = await launchApp(isolated);
+  const window = first.window;
+  const fontSize = window.locator('#terminal-font-size');
+  const visible = window.locator('.terminal-pane:not([hidden])');
+  const quickOpen = async (trigger: string, placement?: 'background' | 'replace'): Promise<void> => {
+    await window.click(trigger);
+    if (placement) {
+      await window.locator(`#launch-placement input[value="${placement}"]`).check();
+    }
+    await window.click('#quick-launch [data-launch="powershell"]');
+  };
+  const ptyCols = async (label: string): Promise<number> => {
+    await runInTerminal(window, `Write-Output "${label}:$($Host.UI.RawUI.WindowSize.Width)"`);
+    const result = new RegExp(`${label}:([1-9]\\d*)`);
+    await expect(activeRows(window)).toContainText(result, { timeout: 20_000 });
+    return Number((await activeRows(window).innerText()).match(result)?.[1]);
+  };
+  try {
+    await expect(fontSize).toHaveValue('14');
+    for (const [i, trigger] of ['#btn-first-pane', '#btn-quick-launch', '#btn-quick-launch', '#btn-add-pane'].entries()) {
+      await quickOpen(trigger);
+      await expect(visible).toHaveCount(i + 1);
+    }
+    await expect(activeRows(window)).toContainText('PS ', { timeout: 20_000 });
+
+    await quickOpen('#btn-quick-launch', 'background');
+    await expect(window.locator('.session-item')).toHaveCount(5);
+    await expect(pane(window, 'PowerShell 5')).toBeHidden();
+    await expect(pane(window, 'PowerShell 4')).toHaveClass(/active/);
+
+    await fontSize.selectOption('10');
+    await expect(visible.locator('.xterm-rows').first()).toHaveCSS('font-size', '10px');
+    const smallCols = await ptyCols('SMALL_COLS');
+    await fontSize.selectOption('16');
+    for (const rows of await visible.locator('.xterm-rows').all()) {
+      await expect(rows).toHaveCSS('font-size', '16px');
+    }
+    expect(await ptyCols('LARGE_COLS')).toBeLessThan(smallCols);
+
+    await session(window, 'PowerShell 5').click();
+    await expect(pane(window, 'PowerShell 5').locator('.xterm-rows')).toHaveCSS('font-size', '16px');
+    await expect(pane(window, 'PowerShell 4')).toBeHidden();
+
+    await quickOpen('#btn-quick-launch', 'replace');
+    await expect(pane(window, 'PowerShell 6')).toHaveClass(/active/);
+    await expect(pane(window, 'PowerShell 5')).toBeHidden();
+    await expect(visible).toHaveCount(4);
+    await pane(window, 'PowerShell 6').locator('.terminal-pane-hide').click();
+    await expect(visible).toHaveCount(3);
+    await expect(window.locator('.session-item')).toHaveCount(6);
+  } finally {
+    await first.app.close();
+  }
+  const reopened = await launchApp(isolated);
+  try {
+    await expect(reopened.window.locator('#terminal-font-size')).toHaveValue('16');
+  } finally {
+    await reopened.app.close();
+  }
+});

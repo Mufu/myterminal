@@ -29,7 +29,10 @@ interface Launched {
 }
 
 async function launch(userData: string): Promise<Launched> {
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], cwd: root });
+  const app = await electron.launch({
+    args: [join(root, 'out', 'main', 'workflow-app.js'), `--user-data-dir=${userData}`],
+    cwd: root,
+  });
   const window = await app.firstWindow();
   await window.waitForLoadState('domcontentloaded');
   return { app, window };

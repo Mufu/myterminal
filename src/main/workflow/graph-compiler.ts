@@ -18,6 +18,7 @@ import { renderTemplate } from '../../shared/template';
 import type { AdoptSpec } from '../session-manager';
 import type { IAgentRun, IAgentRunnerFactory } from '../agent-runner';
 import type { SessionInfo } from '../../shared/session';
+import { resolveAgentDirectory, resolveWorkflowRoot } from './workflow-directories';
 
 /**
  * GraphCompiler：把一份 WorkflowDefinition 編譯成真的 LangGraph StateGraph。
@@ -158,6 +159,7 @@ interface Builder {
 interface Control {
   cancelled: boolean;
   active?: IAgentRun;
+  root?: ReturnType<typeof resolveWorkflowRoot>;
 }
 
 export async function compile(
@@ -169,7 +171,7 @@ export async function compile(
 
   const lg = await loadLangGraph();
   const { END, START, StateGraph } = lg;
-  const control: Control = { cancelled: false };
+  const control: Control = { cancelled: false, root: resolveWorkflowRoot(def, deps.params) };
   const graph = new StateGraph(annotation(lg)) as unknown as Builder;
 
   for (const node of def.nodes) {
@@ -275,8 +277,16 @@ async function runAgent(
   }
 
   const prompt = render(config.prompt, state, deps.params);
-  const cwd = render(config.cwd ?? '', state, deps.params).trim() || homedir();
   deps.report?.({ nodeId: node.id, status: 'running', attempts });
+  const cwd = control.root
+    ? resolveAgentDirectory(
+        control.root,
+        renderTemplate(config.cwd ?? '', (head, field) =>
+          head === 'params' ? deps.params[field] : field === 'text' ? state.outputs[head]?.text : undefined,
+        ),
+        `節點 ${node.label}`,
+      )
+    : render(config.cwd ?? '', state, deps.params).trim() || homedir();
 
   const permission = config.permission ?? 'readonly';
   const run = deps.runnerFactory(config.kind).start({

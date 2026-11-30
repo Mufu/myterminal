@@ -57,6 +57,31 @@ test.describe('新連接對話框的驗證', () => {
     await window.fill('#f-cwd', '');
   }
 
+  test('新連接顯示完整啟動目錄，瀏覽後更新路徑', async () => {
+    await openDialog('powershell');
+    const cwd = await app.evaluate(() => process.cwd());
+    await expect(window.locator('#f-cwd-path')).toHaveText(cwd);
+    expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu() === null)).toBe(true);
+    await expect(window.locator('#f-type option[value="wsl"]')).toHaveCount(0);
+
+    const selected = join(root, 'docs');
+    await app.evaluate(({ dialog }, selected) => {
+      const original = dialog.showOpenDialog;
+      dialog.showOpenDialog = async () => {
+        dialog.showOpenDialog = original;
+        return { canceled: false, filePaths: [selected] };
+      };
+    }, selected);
+    await window.click('#f-cwd-browse');
+    await expect(window.locator('#f-cwd')).toHaveValue(selected);
+    await expect(window.locator('#f-cwd-path')).toHaveText(selected);
+
+    await window.fill('#f-cwd', 'docs');
+    await expect(window.locator('#f-cwd-path')).toHaveText(selected);
+    await window.selectOption('#f-type', 'ssh');
+    await expect(window.locator('#f-cwd-label')).toHaveText('本機工作目錄');
+  });
+
   test('SSH 沒填主機：對話框不關，顯示「請輸入主機位址」', async () => {
     await openDialog('ssh');
     await window.fill('#f-host', '');
@@ -193,11 +218,9 @@ test('WSL 指定不存在的發行版：終端機裡看得到錯誤，app 不會
     void dialog.dismiss();
   });
 
-  await window.click('#btn-new');
-  await window.selectOption('#f-type', 'wsl');
-  await window.fill('#f-distro', 'NoSuchDistro');
-  await window.click('#f-ok');
-  await expect(window.locator('#new-connection')).toBeHidden();
+  await window.evaluate(() =>
+    globalThis.window.myterminal.createSession({ type: 'wsl', distro: 'NoSuchDistro' }, 80, 24),
+  );
 
   // 工作階段真的被建立出來了，而且很快就結束
   await expect(window.locator('.session-item')).toHaveCount(1);

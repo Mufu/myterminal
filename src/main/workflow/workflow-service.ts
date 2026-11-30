@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type { BaseCheckpointSaver } from '@langchain/langgraph';
 import type { RunState, RunStatus, WorkflowDefinition } from '../../shared/workflow';
-import { paramsOf } from '../../shared/workflow';
+import { workflowRunParams } from '../../shared/workflow';
+import { validateWorkflowDirectories } from './workflow-directories';
 import type { IAgentRunnerFactory } from '../agent-runner';
 import type { RoleRegistry } from '../role-library';
 import type {
@@ -87,12 +88,13 @@ export class WorkflowService extends EventEmitter<WorkflowEvents> {
   ): string {
     // 目錄參數不存在時 CLI 只會丟一句 spawn ENOENT，先擋下來把話講清楚。
     const exists = this.deps.exists ?? existsSync;
-    for (const param of paramsOf(definition)) {
+    for (const param of workflowRunParams(definition)) {
       const path = params[param.name]?.trim();
       if (param.kind === 'directory' && path && !exists(path)) {
         throw new Error(`${param.label}不存在：${path}`);
       }
     }
+    validateWorkflowDirectories(definition, params);
 
     const runId = (this.deps.newRunId ?? randomUUID)();
     const stored: StoredRun = {

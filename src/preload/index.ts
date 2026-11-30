@@ -7,6 +7,7 @@ import type { MyTerminalApi } from '../shared/api';
  * 拿不到 ipcRenderer 也拿不到 Node。
  */
 const api: MyTerminalApi = {
+  appKind: process.argv.includes('--myterminal-app=workflow') ? 'workflow' : 'terminal',
   createSession: (profile, cols, rows) =>
     ipcRenderer.invoke(IPC.createSession, { profile, cols, rows }),
   write: (id, data) => ipcRenderer.invoke(IPC.write, { id, data }),
@@ -15,6 +16,10 @@ const api: MyTerminalApi = {
   list: () => ipcRenderer.invoke(IPC.list),
   startLog: (id) => ipcRenderer.invoke(IPC.startLog, id),
   stopLog: (id) => ipcRenderer.invoke(IPC.stopLog, id),
+  connectionDirectory: (request) => ipcRenderer.invoke(IPC.connectionDirectory, request),
+  pickConnectionDirectory: (defaultPath) => ipcRenderer.invoke(IPC.pickConnectionDirectory, defaultPath),
+  readClipboardText: () => ipcRenderer.invoke(IPC.readClipboardText),
+  writeClipboardText: (text) => ipcRenderer.invoke(IPC.writeClipboardText, text),
 
   listProfiles: () => ipcRenderer.invoke(IPC.listProfiles),
   saveProfile: (profile) => ipcRenderer.invoke(IPC.saveProfile, profile),
@@ -30,6 +35,7 @@ const api: MyTerminalApi = {
     ipcRenderer.invoke(IPC.resumeWorkflow, { runId, approved }),
   cancelWorkflow: (runId) => ipcRenderer.invoke(IPC.cancelWorkflow, runId),
   workflowRuns: () => ipcRenderer.invoke(IPC.workflowRuns),
+  resolveWorkflowDirectory: (root, cwd) => ipcRenderer.invoke(IPC.resolveWorkflowDirectory, { root, cwd }),
   cliAuth: () => ipcRenderer.invoke(IPC.cliAuth),
   cliRefresh: () => ipcRenderer.invoke(IPC.cliRefresh),
   cliSettings: () => ipcRenderer.invoke(IPC.cliSettings),

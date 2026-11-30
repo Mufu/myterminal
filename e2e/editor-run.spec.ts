@@ -47,7 +47,7 @@ test('畫布上看得到執行狀態、切得到節點的終端機、批准得�
   }
 
   const app: ElectronApplication = await electron.launch({
-    args: ['.', `--user-data-dir=${userData}`],
+    args: [join(root, 'out', 'main', 'workflow-app.js'), `--user-data-dir=${userData}`],
     cwd: root,
     // 這台機器的 opencode 預設型號是內網 proxy 的模型 (會回 403)，指定免費那個。
     env: { ...defined(process.env), MYTERMINAL_OPENCODE_MODEL: 'opencode/mimo-v2.5-free' },

@@ -1,15 +1,18 @@
 import type { ConnectionProfile, SavedProfile } from './profile';
 import type { SessionInfo } from './session';
-import type { DataEvent, ExitEvent, RolesResult, SaveCliSettingRequest } from './ipc';
+import type { ConnectionDirectoryRequest, DataEvent, ExitEvent, RolesResult, SaveCliSettingRequest } from './ipc';
 import type { RunState, WorkflowDefinition, WorkflowInfo } from './workflow';
 import type { CliAuthSetting, CliAuthStatus, CliId } from './cli-auth';
 import type { AssistantEvent } from './assistant';
+
+export type AppKind = 'terminal' | 'workflow';
 
 /**
  * preload 透過 contextBridge 暴露到 window.myterminal 的介面。
  * main / preload / renderer / 測試都以這份型別為準。
  */
 export interface MyTerminalApi {
+  readonly appKind: AppKind;
   createSession(profile: ConnectionProfile, cols: number, rows: number): Promise<SessionInfo>;
   write(id: string, data: string): Promise<void>;
   resize(id: string, cols: number, rows: number): Promise<void>;
@@ -17,6 +20,10 @@ export interface MyTerminalApi {
   list(): Promise<SessionInfo[]>;
   startLog(id: string): Promise<string>;
   stopLog(id: string): Promise<void>;
+  connectionDirectory(request: ConnectionDirectoryRequest): Promise<string>;
+  pickConnectionDirectory(defaultPath?: string): Promise<string | null>;
+  readClipboardText(): Promise<string>;
+  writeClipboardText(text: string): Promise<void>;
 
   listProfiles(): Promise<SavedProfile[]>;
   saveProfile(profile: SavedProfile): Promise<void>;
@@ -36,6 +43,7 @@ export interface MyTerminalApi {
   resumeWorkflow(runId: string, approved: boolean): Promise<void>;
   cancelWorkflow(runId: string): Promise<void>;
   workflowRuns(): Promise<RunState[]>;
+  resolveWorkflowDirectory(root: string, cwd: string): Promise<string>;
 
   /** 四支 CLI 實際的登入狀態；開機探測一次，登入流程跑完會再探一次。*/
   cliAuth(): Promise<CliAuthStatus>;

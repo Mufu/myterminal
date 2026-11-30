@@ -1,0 +1,128 @@
+<button id="btn-workflow-canvas" type="button" title="回工作流" aria-label="回工作流">
+  <span aria-hidden="true">←</span><span class="btn-label">回工作流</span>
+</button>
+
+<button id="btn-role-prompts" type="button" title="角色提示" aria-label="角色提示" aria-controls="role-browser">
+  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4C6.5 2.7 4.5 2.5 2 3v9.5c2.5-.5 4.5-.3 6 1 1.5-1.3 3.5-1.5 6-1V3c-2.5-.5-4.5-.3-6 1Zm0 0v9.5"></path></svg>
+  <span class="btn-label">角色提示</span>
+</button>
+
+<section id="role-browser" aria-labelledby="role-browser-title" hidden>
+  <header class="role-browser-bar">
+    <h2 id="role-browser-title">角色提示</h2>
+    <button id="role-browser-rescan" type="button">重新掃描</button>
+  </header>
+  <div class="role-browser-body">
+    <div class="role-browser-sidebar">
+      <div class="role-browser-filter">
+        <input id="role-browser-search" type="search" aria-label="搜尋角色" placeholder="搜尋名稱、分類或 ID" autocomplete="off" />
+        <p id="role-browser-count" role="status"></p>
+      </div>
+      <div id="role-browser-list" aria-label="角色清單"></div>
+    </div>
+    <article id="role-browser-detail" aria-labelledby="role-browser-name" hidden>
+      <header class="role-browser-summary">
+        <div class="role-browser-heading">
+          <h3 id="role-browser-name"></h3>
+          <button id="role-browser-copy" type="button">複製 Prompt</button>
+        </div>
+        <p id="role-browser-id"></p>
+        <p id="role-browser-description"></p>
+      </header>
+      <pre id="role-browser-prompt" aria-label="完整角色提示" tabindex="0"></pre>
+    </article>
+    <p id="role-browser-empty" hidden>沒有符合的角色</p>
+  </div>
+  <p id="role-browser-status" role="status"></p>
+</section>
+
+    <section id="workflow-editor" hidden>
+      <header id="editor-bar">
+        <button id="btn-editor-close" type="button">查看終端輸出</button>
+        <select id="editor-workflow" title="工作流" aria-label="工作流"></select>
+        <input id="editor-name" type="text" placeholder="工作流名稱" aria-label="工作流名稱" />
+        <span class="toolbar-sep"></span>
+        <button id="btn-add-agent" type="button">＋ Agent</button>
+        <button id="btn-add-condition" type="button">＋ 條件</button>
+        <button id="btn-add-approval" type="button">＋ 批准</button>
+        <button id="btn-add-end" type="button">＋ 結束</button>
+        <span class="toolbar-spacer"></span>
+        <!-- 執行檢視的摘要：載入的工作流有執行時才出現。 -->
+        <div id="editor-run" hidden></div>
+        <button id="btn-editor-delete" type="button">刪除</button>
+        <button id="btn-editor-save" type="button" class="primary">儲存</button>
+        <button id="btn-editor-run" type="button">儲存並執行</button>
+      </header>
+
+      <p id="editor-errors" class="errors" hidden></p>
+
+      <div id="editor-body">
+        <div id="editor-canvas">
+          <div id="editor-viewport">
+            <svg id="editor-edges" aria-hidden="true"></svg>
+          </div>
+        </div>
+        <aside id="editor-props"></aside>
+      </div>
+    </section>
+
+    <header id="workflow-panel-head">
+      <h2>工作流</h2>
+      <button id="btn-workflow-edit" type="button">編輯</button>
+      <button id="btn-workflow-run" type="button">執行工作流</button>
+    </header>
+    <ul id="workflow-list"></ul>
+
+<dialog id="node-settings" aria-labelledby="node-settings-title">
+  <header><h2 id="node-settings-title"></h2></header>
+  <div id="node-settings-content"></div>
+  <form method="dialog">
+    <button id="node-settings-done" type="submit" class="primary">完成</button>
+  </form>
+</dialog>
+
+<dialog id="workflow-run">
+  <form method="dialog" novalidate>
+    <h2>執行工作流</h2>
+
+    <label>
+      工作流
+      <select id="w-template"></select>
+    </label>
+    <p id="w-description" class="cli-hint"></p>
+
+    <!-- 欄位是照著這份工作流宣告的啟動參數長出來的，見 workflow-run-dialog.ts。 -->
+    <div id="w-params"></div>
+
+    <label>
+      用量上限（估算美元）
+      <input id="w-budget" type="number" min="0" step="0.5" placeholder="留空不限制" />
+    </label>
+
+    <p id="w-errors" class="errors"></p>
+
+    <menu>
+      <button id="w-ok" value="ok" type="submit" class="primary">開始</button>
+      <button id="w-cancel" value="cancel" type="submit" formnovalidate>取消</button>
+    </menu>
+  </form>
+</dialog>
+
+<!-- 節點的工作目錄代不出來時 (例如 {{params.cwd}} 但還沒跑過) 問一次。 -->
+<dialog id="cwd-prompt">
+  <form method="dialog" novalidate>
+    <h2 id="cwd-title">工作目錄</h2>
+    <p id="cwd-hint" class="cli-hint">請指定要開啟終端機的工作目錄。</p>
+
+    <label>
+      工作目錄 <input id="cwd-input" type="text" placeholder="agent 會在這裡修改檔案" />
+    </label>
+
+    <p id="cwd-errors" class="errors"></p>
+
+    <menu>
+      <button id="cwd-ok" value="ok" type="submit" class="primary">確定</button>
+      <button id="cwd-cancel" value="cancel" type="submit" formnovalidate>取消</button>
+    </menu>
+  </form>
+</dialog>

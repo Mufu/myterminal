@@ -2,8 +2,10 @@ import { _electron as electron } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import type { AppKind } from '../src/shared/api';
 
 export const root = join(__dirname, '..');
+export const workflowEntry = join(root, 'out', 'main', 'workflow-app.js');
 
 /**
  * 每個 spec 自己的 userData 目錄。啟動前清掉，profiles.json 與 localStorage
@@ -25,9 +27,10 @@ export async function launchApp(
   userData: string,
   /** 額外的環境變數，例如把紀錄檔目錄 (MYTERMINAL_LOG_DIR) 指到 test-results。*/
   env?: Record<string, string>,
+  kind: AppKind = 'terminal',
 ): Promise<LaunchedApp> {
   const app = await electron.launch({
-    args: ['.', `--user-data-dir=${userData}`],
+    args: [kind === 'workflow' ? workflowEntry : '.', `--user-data-dir=${userData}`],
     cwd: root,
     // process.env 的值可能是 undefined，Playwright 只收字串，所以先濾一次。
     ...(env ? { env: { ...defined(process.env), ...env } } : {}),

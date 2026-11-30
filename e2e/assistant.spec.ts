@@ -60,11 +60,11 @@ test('助理：Claude 沒登入時直接說原因，「新對話」把訊息清�
   const { app, window } = await launchApp(freshUserData('assistant-logged-out'), WITHOUT_CLAUDE);
 
   await window.click('#btn-assistant');
-  await window.fill('#assistant-input', '怎麼開 WSL 工作階段？');
+  await window.fill('#assistant-input', '怎麼開 PowerShell 工作階段？');
   await window.click('#assistant-send');
 
   // 問題本身照樣進畫面，答案那一顆泡泡寫的是原因。
-  await expect(window.locator('.assistant-msg.user')).toHaveText('怎麼開 WSL 工作階段？');
+  await expect(window.locator('.assistant-msg.user')).toHaveText('怎麼開 PowerShell 工作階段？');
   await expect(window.locator('.assistant-msg.error')).toContainText(
     'Claude 尚未登入，請先在「CLI 設定」登入',
     { timeout: 30_000 },
@@ -89,12 +89,12 @@ test('助理：真的問兩句，第二句接得上前一句', async () => {
   const { app, window } = await launchApp(freshUserData('assistant-live'));
   await window.click('#btn-assistant');
 
-  // 第一句：答案要講到「新連接」與 WSL。
-  await window.fill('#assistant-input', '怎麼開一個 WSL 工作階段？');
+  // 第一句：答案要講到快速開啟與 PowerShell。
+  await window.fill('#assistant-input', '怎麼開一個 PowerShell 工作階段？');
   await window.click('#assistant-send');
   await expect(window.locator('#assistant-status')).toHaveText('回答中…');
-  await expect(bots(window).first()).toContainText('新連接', { timeout: 180_000 });
-  await expect(bots(window).first()).toContainText('WSL');
+  await expect(bots(window).first()).toContainText('開啟終端', { timeout: 180_000 });
+  await expect(bots(window).first()).toContainText('PowerShell');
 
   // 回答完輸入框才解鎖，狀態那一行從「回答中…」換成金額與耗時。
   await expect(window.locator('#assistant-input')).toBeEnabled({ timeout: 60_000 });
@@ -103,7 +103,7 @@ test('助理：真的問兩句，第二句接得上前一句', async () => {
 
   const first = await bots(window).first().innerText();
   const firstUsage = await window.locator('#assistant-status').innerText();
-  console.log(`\n=== 第一題：怎麼開一個 WSL 工作階段？ (${firstUsage}) ===\n${first}\n`);
+  console.log(`\n=== 第一題：怎麼開一個 PowerShell 工作階段？ (${firstUsage}) ===\n${first}\n`);
   await shot(window, 'answer-1');
 
   // 第二句只有「那 SSH 呢？」—— 接得上前一句才答得出 plink / 主機。

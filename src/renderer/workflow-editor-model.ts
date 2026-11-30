@@ -2,6 +2,7 @@ import type {
   AgentNodeConfig,
   ApprovalNodeConfig,
   ConditionNodeConfig,
+  StartNodeConfig,
   NodePosition,
   WorkflowDefinition,
   WorkflowEdge,
@@ -10,7 +11,7 @@ import type {
   WorkflowParamDef,
   WorkflowPort,
 } from '../shared/workflow';
-import { DEFAULT_PARAMS, NODE_PORTS, paramsOf, validateWorkflow } from '../shared/workflow';
+import { DEFAULT_PARAMS, NODE_PORTS, paramsOf, validateWorkflow, workflowRoot } from '../shared/workflow';
 import type { RoleInfo } from '../shared/roles';
 
 /**
@@ -51,7 +52,7 @@ export type EditorSource = 'new' | 'builtin' | 'custom';
 /** 屬性面板的輸入框只改自己那一個欄位，其餘保持原樣。*/
 export interface NodePatch {
   label?: string;
-  config?: Partial<AgentNodeConfig> | Partial<ConditionNodeConfig> | Partial<ApprovalNodeConfig>;
+  config?: Partial<AgentNodeConfig> | Partial<ConditionNodeConfig> | Partial<ApprovalNodeConfig> | StartNodeConfig;
 }
 
 const LABELS: Record<AddableType, string> = {
@@ -82,7 +83,7 @@ function blankWorkflow(): WorkflowDefinition {
     // 內建的那兩個先放著，改得動也刪得掉。
     params: DEFAULT_PARAMS.map((param) => ({ ...param })),
     nodes: [
-      { id: 'start', type: 'start', label: '開始', position: { x: 40, y: 120 } },
+      { id: 'start', type: 'start', label: '開始', position: { x: 40, y: 120 }, config: { rootDir: '{{params.cwd}}' } },
       { id: 'end', type: 'end', label: '結束', position: { x: 600, y: 120 } },
     ],
     edges: [],
@@ -191,10 +192,11 @@ export class WorkflowEditorModel {
     const id = this.nextId(type);
     const at = snap(position ?? this.defaultPosition());
     const base = { id, label: LABELS[type], position: at };
+    const cwd = workflowRoot(this._definition) === undefined ? '{{params.cwd}}' : '';
 
     const node: WorkflowNode =
       type === 'agent'
-        ? { ...base, type, config: { kind: 'claude', prompt: '', cwd: '{{params.cwd}}', permission: 'readonly' } }
+        ? { ...base, type, config: { kind: 'claude', prompt: '', cwd, permission: 'readonly' } }
         : type === 'condition'
           ? { ...base, type, config: { source: '', rule: { type: 'lastLineEquals', value: '' } } }
           : type === 'approval'
@@ -271,8 +273,12 @@ export class WorkflowEditorModel {
     const node = this.node(id);
     if (!node) return;
     if (patch.label !== undefined) node.label = patch.label;
-    if (patch.config !== undefined && node.type !== 'start' && node.type !== 'end') {
-      Object.assign(node.config as unknown as Record<string, unknown>, patch.config);
+    if (patch.config !== undefined) {
+      if (node.type === 'start' && 'rootDir' in patch.config) {
+        node.config = { rootDir: patch.config.rootDir };
+      } else if (node.type !== 'start' && node.type !== 'end') {
+        Object.assign(node.config as unknown as Record<string, unknown>, patch.config);
+      }
     }
     this.touch();
   }

@@ -60,7 +60,10 @@ function storedWorkflows(userData: string): Definition[] {
 
 /** 新節點預設放在最右邊那個節點的右側，1280 的預設視窗放不下，開大一點。*/
 async function launch(userData: string): Promise<Launched> {
-  const app = await electron.launch({ args: ['.', `--user-data-dir=${userData}`], cwd: root });
+  const app = await electron.launch({
+    args: [join(root, 'out', 'main', 'workflow-app.js'), `--user-data-dir=${userData}`],
+    cwd: root,
+  });
   const window = await app.firstWindow();
   await window.waitForLoadState('domcontentloaded');
   await app.evaluate(({ BrowserWindow }) => {
@@ -455,9 +458,10 @@ test('進畫布再回終端機，PowerShell 還活著也還是滿版的', async 
   const { app, window } = await launch(userData);
 
   try {
-    await window.click('#btn-new');
-    await window.selectOption('#f-type', 'powershell');
-    await window.click('#f-ok');
+    await window.click('#btn-editor-close');
+    await window.evaluate(() =>
+      globalThis.window.myterminal.createSession({ type: 'powershell' }, 80, 24),
+    );
     await expect(window.locator('.xterm-rows')).toContainText('PS ', { timeout: 30_000 });
 
     const before = await window.locator('.terminal-pane.active:not([hidden]) .term-host').boundingBox();
@@ -573,9 +577,9 @@ test('條件節點沒設「看誰的輸出」時，儲存要擋下來', async ()
     await wire(window, out('agent-1', 'ok'), inPort('condition-1'));
     await wire(window, out('condition-1', 'yes'), inPort('end'));
 
-    // agent 的工作目錄清空，提示也留白。
-    await window.click(`${card('agent-1')} .wf-node-body`);
-    await window.fill('#props-cwd', '');
+    // 開始根目錄和 Agent 提示都留白。
+    await window.click(`${card('start')} .wf-node-body`);
+    await window.fill('#props-root-dir', '');
 
     // 「看誰的輸出」維持（未選）。
     await window.click(`${card('condition-1')} .wf-node-body`);
@@ -584,7 +588,7 @@ test('條件節點沒設「看誰的輸出」時，儲存要擋下來', async ()
     await window.fill('#editor-name', '沒來源的條件');
     await window.click('#btn-editor-save');
 
-    // 跟「角色不存在」一樣，儲存時就報錯：來源、提示、工作目錄各一條。
+    // 儲存時同時回報條件來源、提示及根目錄。
     await expect(window.locator('#editor-errors')).toBeVisible();
     await expect(window.locator('#editor-errors')).toContainText(
       '節點 condition-1 的條件來源不存在',
@@ -593,7 +597,7 @@ test('條件節點沒設「看誰的輸出」時，儲存要擋下來', async ()
       '節點 agent-1 的提示不能是空的',
     );
     await expect(window.locator('#editor-errors')).toContainText(
-      '節點 agent-1 的工作目錄不能是空的',
+      '開始節點的根目錄不能是空的',
     );
     expect(storedWorkflows(userData)).toHaveLength(0);
     await shot(window, 'condition-no-source');

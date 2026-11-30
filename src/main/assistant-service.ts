@@ -11,6 +11,7 @@ export interface AssistantOptions {
   isClaudeLoggedIn: () => boolean;
   /** 預設 sonnet；助理只是查手冊，不需要更貴的型號。*/
   model?: string;
+  env?: () => Record<string, string>;
 }
 
 /**
@@ -71,6 +72,7 @@ export class AssistantService {
           args,
           cwd: homedir(),
           stdin: `${context}\n\n${question}`,
+          env: this.opts.env?.(),
         },
         claudeEvents,
       );
