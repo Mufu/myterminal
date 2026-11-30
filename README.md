@@ -15,6 +15,8 @@
 
 ## 本機目錄
 
+雙擊根目錄的 `myterminal.lnk` 或 `myterminal-workflow.lnk`，程式會先從目前的原始碼建置再啟動。修改程式後，關閉原本的視窗並再次雙擊即可使用新版本。若移動專案資料夾，請在新位置執行 `powershell -NoProfile -File .\scripts\launch.ps1` 重建捷徑。
+
 | 位置 | 內容 |
 | --- | --- |
 | `src/` | Terminal 和工作流程式的原始碼 |

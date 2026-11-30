@@ -9,3 +9,7 @@ coverage/
 # 手動複製的執行檔與本機參考壓縮檔
 /*.exe
 /references/*.zip
+
+# 專案根目錄的 Windows 本機捷徑
+/myterminal.lnk
+/myterminal-workflow.lnk
