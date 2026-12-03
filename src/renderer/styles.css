@@ -1804,7 +1804,8 @@ html[data-theme='warm'] .session-item.active .session-dot {
   background: var(--backdrop);
 }
 
-#new-connection {
+#new-connection,
+#quick-launch {
   width: min(560px, calc(100vw - 40px));
   max-height: calc(100vh - 32px);
   overflow-y: auto;
@@ -1821,7 +1822,30 @@ html[data-theme='warm'] .session-item.active .session-dot {
   gap: 8px;
 }
 
-#new-connection #f-cwd {
+#new-connection #f-cwd,
+#quick-launch #launch-cwd {
+  min-width: 0;
+  max-width: none;
+}
+
+#quick-launch .connection-directory-field label {
+  flex: none;
+  font-size: 13px;
+}
+
+#launch-cwd-browse {
+  flex: none;
+  padding: 0 12px;
+}
+
+.launch-permission {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+#quick-launch #launch-permission {
   min-width: 0;
   max-width: none;
 }
@@ -1834,7 +1858,8 @@ html[data-theme='warm'] .session-item.active .session-dot {
   font-size: 12px;
 }
 
-#f-cwd-path {
+#f-cwd-path,
+#launch-cwd-path {
   color: var(--text);
   font-family: var(--meta-font);
   overflow-wrap: anywhere;
@@ -1929,6 +1954,8 @@ html[data-theme='warm'] .session-item.active .session-dot {
 #new-connection input,
 #new-connection select,
 #new-connection textarea,
+#quick-launch #launch-cwd,
+#quick-launch #launch-permission,
 #workflow-run input,
 #cwd-prompt input,
 #workflow-run select,
@@ -1952,6 +1979,8 @@ html[data-theme='warm'] .session-item.active .session-dot {
 #new-connection input:focus,
 #new-connection select:focus,
 #new-connection textarea:focus,
+#quick-launch #launch-cwd:focus,
+#quick-launch #launch-permission:focus,
 #workflow-run input:focus,
 #cwd-prompt input:focus,
 #workflow-run select:focus,

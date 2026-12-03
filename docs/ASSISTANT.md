@@ -34,7 +34,7 @@ myterminal 是一個 Windows 桌面終端機管理員，在同一個視窗裡管
 
 ## 2. 新連接（建立工作階段）
 
-按「開啟終端」選 PowerShell、Claude、Codex 或 Antigravity。「更多」裡有 Muse、OpenCode、SSH、Agent 任務與自訂命令。四格已滿時，可選「在目前格開啟」或「在背景開啟」。
+按「開啟終端」可直接輸入或按「瀏覽…」選擇工作目錄（會預覽完整「啟動目錄」），並可選擇「CLI 權限」（預設／唯讀／可修改檔案／完全放行），再選 PowerShell、Claude、Codex 或 Antigravity。「更多」裡有 Muse、OpenCode、SSH、Agent 任務與自訂命令；按「進階連接」也會沿用已選的目錄與權限。四格已滿時，可選「在目前格開啟」或「在背景開啟」。
 
 按「進階連接」開「新連接」對話框。欄位會隨「類型」改變。
 
@@ -42,7 +42,7 @@ myterminal 是一個 Windows 桌面終端機管理員，在同一個視窗裡管
 | --- | --- | --- |
 | PowerShell | `powershell.exe -NoLogo` | 無 |
 | SSH (plink) | `plink.exe -ssh -no-antispoof -P <埠> <使用者>@<主機>` | 「主機」「連接埠」（預設 22）「使用者」 |
-| Claude | PowerShell 開起來後送出 `claude` | 「啟動指令」 |
+| Claude | PowerShell 開起來後送出 `claude` | 「權限」「啟動指令」 |
 | Codex | 同上，送出 `codex` | 同上 |
 | Antigravity | 同上，送出 `agy` | 同上 |
 | Muse | 同上，送出 `muse` | 同上 |

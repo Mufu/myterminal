@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import type { AgentTaskProfile, ConnectionProfile, SessionType } from '../shared/profile';
-import { TYPE_LABELS } from '../shared/profile';
+import { TYPE_LABELS, isCliType } from '../shared/profile';
 import type { AgentEvent, AgentKind, AgentPermission } from '../shared/agent';
 import type { BillingMode } from '../shared/cli-auth';
 import { findRoleIn } from '../shared/roles';
@@ -82,6 +82,9 @@ export class SessionManager extends EventEmitter<SessionEvents> {
       state: 'running',
       logging: false,
       cwd: profile.cwd,
+      ...(isCliType(profile.type) && 'permission' in profile && profile.permission
+        ? { permission: profile.permission }
+        : {}),
     };
     const { pty, startupCommand } = this.open(profile, info, cols, rows);
     this.register(info, pty);

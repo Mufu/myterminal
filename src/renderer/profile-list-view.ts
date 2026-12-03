@@ -17,7 +17,7 @@ export function profileMeta(profile: SavedProfile): string {
     case 'agy':
     case 'muse':
     case 'opencode':
-      return profile.startupCommand ?? defaultStartupCommand(profile.type);
+      return profile.startupCommand ?? defaultStartupCommand(profile.type, profile.permission);
     case 'agent':
       return profile.prompt;
     case 'custom':

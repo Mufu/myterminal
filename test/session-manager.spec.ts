@@ -72,6 +72,12 @@ describe('SessionManager 建立工作階段', () => {
     manager.create({ type: 'powershell' }, 80, 24);
     expect(spawner.last().writes).toEqual([]);
   });
+
+  it('互動式 CLI 選了權限等級時，啟動指令帶對應旗標且 SessionInfo 保留 permission', () => {
+    const info = manager.create({ type: 'agy', baseShell: 'powershell', permission: 'full' }, 80, 24);
+    expect(info.permission).toBe('full');
+    expect(spawner.last().writes).toEqual(['agy --dangerously-skip-permissions\r']);
+  });
 });
 
 describe('SessionManager 開不起來的工作階段', () => {

@@ -147,4 +147,15 @@ describe('Antigravity / Muse / OpenCode', () => {
       ['請輸入啟動指令'],
     );
   });
+
+  it('互動式 CLI 可指定合法權限，無效權限會報錯', () => {
+    expect(validateProfile({ type: 'agy', baseShell: 'powershell', permission: 'full' })).toEqual([]);
+    expect(
+      validateProfile({
+        type: 'agy',
+        baseShell: 'powershell',
+        permission: 'god' as unknown as 'full',
+      }),
+    ).toEqual(['權限不存在：god']);
+  });
 });

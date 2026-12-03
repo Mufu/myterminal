@@ -6,10 +6,13 @@
   - 互動式工作階段（開啟終端主列、進階連接、已儲存連線、PowerShell / WSL）。
   - 「CLI 設定」與頁尾狀態晶片：支援 `agy usage --json` 登入狀態探測、Google 帳號登入流程，以及 `GEMINI_API_KEY` 金鑰注入（無介面任務自動帶 `--settings '{"modelProvider":"gemini"}'`）。
   - 無介面 Agent 任務與工作流節點（`AgyRunner` + `agyEvents()`）：原生 `agy.exe` 執行 `stream-json`，三檔權限對應 `--mode plan` / `--mode accept-edits` / `--dangerously-skip-permissions`，支援工具摘要、token 統計、`--resume` 接續對話、接手與畫布「開終端機並啟動 Antigravity」。
+- 「開啟終端」快速啟動對話框加入工作目錄輸入框、「瀏覽…」資料夾選擇器與「啟動目錄」預覽，可直接於指定目錄開啟 PowerShell／各 CLI，並在登入續開或切往「進階連接」時自動帶入該目錄。
+- 互動式 CLI（「開啟終端」與「進階連接」）加入權限等級選單（預設／唯讀／可修改檔案／完全放行），自動對應五支 CLI 的旗標並在清單上標示「完全放行」徽章；亦可存成已儲存連線。
 
 ### 驗證
 
-- 40 個 Vitest 檔案、743 個單元測試通過（含本機實測擷取的 `agy` JSONL fixture）。
+- 40 個 Vitest 檔案、748 個單元測試通過（含本機實測擷取的 `agy` JSONL fixture）。
+- `e2e/dialogs.spec.ts` 11 個桌面端到端測試通過（含開啟終端選目錄與互動終端權限選單）。
 - `npx tsc --noEmit`、`npm run build`、`npm run dist` 與 `npm run dist:workflow` 通過。
 
 ## 0.2.0 — 2026-10-01

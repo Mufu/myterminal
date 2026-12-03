@@ -198,6 +198,26 @@
           <label><input id="launch-background" type="radio" name="launch-placement" value="background" /> 在背景開啟</label>
           <span id="launch-target"></span>
         </fieldset>
+        <div class="connection-directory">
+          <div class="connection-directory-field">
+            <label for="launch-cwd">工作目錄</label>
+            <input id="launch-cwd" type="text" placeholder="留空使用預設目錄" aria-describedby="launch-cwd-path" />
+            <button id="launch-cwd-browse" type="button">瀏覽…</button>
+          </div>
+          <div class="connection-directory-preview">
+            <span>啟動目錄</span>
+            <output id="launch-cwd-path" for="launch-cwd"></output>
+          </div>
+        </div>
+        <label class="launch-permission">
+          CLI 權限
+          <select id="launch-permission">
+            <option value="">預設（CLI 預設）</option>
+            <option value="readonly">唯讀</option>
+            <option value="edit">可修改檔案</option>
+            <option value="full">完全放行（會執行任何指令）</option>
+          </select>
+        </label>
         <div class="launch-options">
           <button type="button" data-launch="powershell">PowerShell</button>
           <button type="button" data-launch="claude">Claude</button>
@@ -265,6 +285,10 @@
         </div>
 
         <div class="field-group" data-for="agent">
+          <label>
+            權限
+            <select id="f-cli-permission"></select>
+          </label>
           <label>啟動指令 <input id="f-startup" type="text" /></label>
         </div>
 

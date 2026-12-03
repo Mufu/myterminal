@@ -39,7 +39,7 @@
 
 | 按鈕 | 行為 |
 | --- | --- |
-| 開啟終端 | 直接選 PowerShell、Claude、Codex 或 Antigravity。「更多」可開 Muse、OpenCode、SSH、Agent 任務和自訂命令 |
+| 開啟終端 | 可直接輸入或「瀏覽…」選擇工作目錄，並可選「CLI 權限」（預設／唯讀／可修改檔案／完全放行），再選 PowerShell、Claude、Codex 或 Antigravity。「更多」可開 Muse、OpenCode、SSH、Agent 任務和自訂命令 |
 | 進階連接 | 設定工作目錄、啟動指令，或儲存連線 |
 | 輸入字 | 開關終端機下方的多行輸入區（用來寫給 Claude / Codex 的長訊息）。「送出」把整段內容走**終端機的貼上路徑**送進去，再補一個 Enter：多行是一整段進去的，PowerShell 收到的是一段多行緩衝區（那個 Enter 一次把它們都執行），Claude / Codex 的 TUI 收到的是一段多行提示。還有：**Ctrl+Enter 送出**（單獨的 Enter 是換行）、**↑ ↓ 叫回送出過的內容**、**每個工作階段各自的草稿**、**「送出後保留」**，見下面的[輸入字面板](#輸入字面板) |
 | 複製文字 | 複製終端機中選取的文字 |

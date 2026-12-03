@@ -39,6 +39,7 @@ import { ThemeStore } from './theme';
 import type { ClipboardPort, ConfirmPort } from './ports';
 import { isCliType, TYPE_LABELS } from '../shared/profile';
 import type { ConnectionProfile, SavedProfile } from '../shared/profile';
+import type { AgentPermission } from '../shared/agent';
 import type { CliId } from '../shared/cli-auth';
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -357,21 +358,38 @@ new CliStatusView(
 );
 
 let cliLaunchPlacement: TerminalPlacement | undefined;
-let pendingCliLogin: { id: CliId; sessionId: string; placement: TerminalPlacement } | undefined;
+let cliLaunchCwd: string | undefined;
+let cliLaunchPermission: AgentPermission | undefined;
+let pendingCliLogin: {
+  id: CliId;
+  sessionId: string;
+  placement: TerminalPlacement;
+  cwd?: string;
+  permission?: AgentPermission;
+} | undefined;
 
 function currentPlacement(): TerminalPlacement {
   const id = state.activeSessionId;
   return state.visibleSessionIds.length === MAX_VISIBLE_TERMINALS && id ? { replace: id } : 'split';
 }
 
-function createCliSession(id: CliId, placement: TerminalPlacement): void {
-  void createSession({ type: id, baseShell: 'powershell' }, placement);
+function createCliSession(
+  id: CliId,
+  placement: TerminalPlacement,
+  cwd?: string,
+  permission?: AgentPermission,
+): void {
+  void createSession({ type: id, baseShell: 'powershell', cwd, permission }, placement);
 }
 
 const cliSettingsDialog = new CliSettingsDialog(state, api, async (sessionId, id) => {
   const placement = cliLaunchPlacement ?? currentPlacement();
-  if (cliLaunchPlacement) pendingCliLogin = { id, sessionId, placement };
+  if (cliLaunchPlacement) {
+    pendingCliLogin = { id, sessionId, placement, cwd: cliLaunchCwd, permission: cliLaunchPermission };
+  }
   cliLaunchPlacement = undefined;
+  cliLaunchCwd = undefined;
+  cliLaunchPermission = undefined;
   // 登入由 main 建立。先同步清單，再將它放到選定的格子。
   state.setSessions(await api.list(), false);
   if (placement === 'background') state.setActive(sessionId);
@@ -387,18 +405,29 @@ const cliSettingsDialog = new CliSettingsDialog(state, api, async (sessionId, id
 const openCliSettings = new OpenCliSettingsCommand(cliSettingsDialog);
 $<HTMLElement>('cli-status').addEventListener('click', () => {
   cliLaunchPlacement = undefined;
+  cliLaunchCwd = undefined;
+  cliLaunchPermission = undefined;
   openCliSettings.execute();
 });
 
-function openCliIn(id: CliId, placement: TerminalPlacement): void {
+function openCliIn(
+  id: CliId,
+  placement: TerminalPlacement,
+  cwd?: string,
+  permission?: AgentPermission,
+): void {
   if (cliCanOpen(state, id)) {
-    createCliSession(id, placement);
+    createCliSession(id, placement, cwd, permission);
     return;
   }
   cliLaunchPlacement = placement;
+  cliLaunchCwd = cwd;
+  cliLaunchPermission = permission;
   cliSettingsDialog.open(id, (selected) => {
     cliLaunchPlacement = undefined;
-    createCliSession(selected, placement);
+    cliLaunchCwd = undefined;
+    cliLaunchPermission = undefined;
+    createCliSession(selected, placement, cwd, permission);
   });
 }
 
@@ -426,12 +455,56 @@ continueCliLaunch.addEventListener('click', async () => {
   syncCliContinuation();
   const placement = login.placement !== 'background' && state.visibleSessionIds.includes(login.sessionId)
     ? { replace: login.sessionId } : login.placement;
-  openCliIn(login.id, placement);
+  openCliIn(login.id, placement, login.cwd, login.permission);
 });
 
 const quickLaunch = $<HTMLDialogElement>('quick-launch');
 const launchPlacement = $<HTMLFieldSetElement>('launch-placement');
+const launchCwd = $<HTMLInputElement>('launch-cwd');
+const launchCwdPath = $<HTMLOutputElement>('launch-cwd-path');
+const launchCwdBrowse = $<HTMLButtonElement>('launch-cwd-browse');
+const launchPermissionSelect = $<HTMLSelectElement>('launch-permission');
 let quickPlacement: TerminalPlacement = 'split';
+let launchDirectoryRevision = 0;
+
+function launchDirectory(): string | undefined {
+  return launchCwd.value.trim() || undefined;
+}
+
+function launchPermission(): AgentPermission | undefined {
+  return (launchPermissionSelect.value || undefined) as AgentPermission | undefined;
+}
+
+function resolveLaunchDirectory(): Promise<string> {
+  return api.connectionDirectory({ cwd: launchCwd.value.trim(), useHome: false });
+}
+
+async function refreshLaunchDirectory(): Promise<void> {
+  const revision = ++launchDirectoryRevision;
+  const path = await resolveLaunchDirectory().catch(() => '無法取得啟動目錄');
+  if (revision === launchDirectoryRevision && quickLaunch.open) launchCwdPath.textContent = path;
+}
+
+async function browseLaunchDirectory(): Promise<void> {
+  launchCwdBrowse.disabled = true;
+  try {
+    const path = await api.pickConnectionDirectory(await resolveLaunchDirectory());
+    if (!path || !quickLaunch.open) return;
+    launchCwd.value = path;
+    void refreshLaunchDirectory();
+    launchCwd.focus();
+  } catch {
+    alert('無法開啟資料夾選擇器');
+  } finally {
+    launchCwdBrowse.disabled = false;
+  }
+}
+
+launchCwd.addEventListener('input', () => void refreshLaunchDirectory());
+launchCwd.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') event.preventDefault();
+});
+launchCwdBrowse.addEventListener('click', () => void browseLaunchDirectory());
 
 function showQuickLaunch(): void {
   quickPlacement = currentPlacement();
@@ -440,6 +513,7 @@ function showQuickLaunch(): void {
   $('launch-target').textContent = launchPlacement.hidden ? '' : state.activeSession()?.name ?? '';
   $<HTMLDetailsElement>('launch-more').open = false;
   quickLaunch.showModal();
+  void refreshLaunchDirectory();
 }
 
 function selectedPlacement(): TerminalPlacement {
@@ -451,8 +525,10 @@ function selectedPlacement(): TerminalPlacement {
 
 function openAdvanced(type?: NewConnectionType): void {
   advancedPlacement = selectedPlacement();
+  const cwd = launchCwd.value.trim();
+  const permission = launchPermissionSelect.value as AgentPermission | '';
   quickLaunch.close();
-  dialog.open(type);
+  dialog.open(type, cwd, permission);
 }
 
 for (const button of quickLaunch.querySelectorAll<HTMLButtonElement>('button[data-launch]')) {
@@ -463,9 +539,11 @@ for (const button of quickLaunch.querySelectorAll<HTMLButtonElement>('button[dat
       return;
     }
     const placement = selectedPlacement();
+    const cwd = launchDirectory();
+    const permission = launchPermission();
     quickLaunch.close();
-    if (isCliType(type)) openCliIn(type, placement);
-    else void createSession({ type }, placement);
+    if (isCliType(type)) openCliIn(type, placement, cwd, permission);
+    else void createSession({ type, cwd }, placement);
   });
 }
 $('launch-advanced').addEventListener('click', () => openAdvanced());

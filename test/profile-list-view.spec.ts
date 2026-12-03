@@ -15,12 +15,15 @@ describe('profileMeta', () => {
     expect(profileMeta({ type: 'wsl', name: 'a' })).toBe('');
   });
 
-  it('Claude / Codex / Antigravity 顯示啟動指令，省略時是預設值', () => {
+  it('Claude / Codex / Antigravity 顯示啟動指令，省略時是預設值（含權限旗標）', () => {
     expect(
       profileMeta({ type: 'claude', name: 'a', baseShell: 'powershell', startupCommand: 'claude -c' }),
     ).toBe('claude -c');
     expect(profileMeta({ type: 'codex', name: 'a', baseShell: 'powershell' })).toBe('codex');
     expect(profileMeta({ type: 'agy', name: 'a', baseShell: 'powershell' })).toBe('agy');
+    expect(profileMeta({ type: 'agy', name: 'a', baseShell: 'powershell', permission: 'full' })).toBe(
+      'agy --dangerously-skip-permissions',
+    );
   });
 
   it('自訂命令顯示執行檔', () => {

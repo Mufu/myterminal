@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import type { ConnectionProfile, BaseShell } from '../shared/profile';
-import { DEFAULT_SSH_PORT, defaultStartupCommand } from '../shared/profile';
+import { DEFAULT_SSH_PORT, cliPermissionFlags, defaultStartupCommand } from '../shared/profile';
 import type { CliId } from '../shared/cli-auth';
 
 /** 交給 pty 的 spawn 規格。*/
@@ -102,14 +102,17 @@ export class ShellFactory {
       case 'opencode': {
         const injection = this.secrets(profile.type, profile.baseShell);
         const base = this.baseShell(profile.baseShell, profile.cwd, injection.env);
-        const fallback = defaultStartupCommand(profile.type);
+        const plain = defaultStartupCommand(profile.type);
+        const withPerm = defaultStartupCommand(profile.type, profile.permission);
         const custom = profile.startupCommand?.trim();
+        const injectedBase = injection.startupCommand ?? plain;
+        const permFlags = cliPermissionFlags(profile.type, profile.permission);
+        const resolved = permFlags ? `${injectedBase} ${permFlags}` : injectedBase;
         return {
           ...base,
-          // 使用者自己改過啟動指令就照他的；沒改 (還是 CLI 的名字) 時才套
-          // 「CLI 設定」算出來的那一條 (OpenCode 選了型號會變成 opencode -m …)。
-          startupCommand:
-            custom && custom !== fallback ? custom : (injection.startupCommand ?? fallback),
+          // 使用者自己改過啟動指令就照他的；沒改 (仍是預設指令) 時才套
+          // 「CLI 設定」(例如 OpenCode 的 -m) 與選定的權限旗標。
+          startupCommand: custom && custom !== plain && custom !== withPerm ? custom : resolved,
         };
       }
 

@@ -219,4 +219,13 @@ describe('ShellFactory 注入金鑰', () => {
     });
     expect(spec.startupCommand).toBe('opencode -m openrouter/z/glm');
   });
+
+  it('OpenCode 同時設了型號與權限時，兩個旗標會合在一起', () => {
+    const spec = factory.create({
+      type: 'opencode',
+      baseShell: 'powershell',
+      permission: 'full',
+    });
+    expect(spec.startupCommand).toBe('opencode -m openrouter/z/glm --auto');
+  });
 });

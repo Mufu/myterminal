@@ -58,6 +58,8 @@ export interface AgentProfile extends ProfileBase {
   type: CliSessionType;
   /** 要在哪個 shell 裡執行 agent。*/
   baseShell: BaseShell;
+  /** 互動式 CLI 的權限等級；省略代表沿用 CLI 自己的互動預設。*/
+  permission?: AgentPermission;
   /** spawn 之後立刻寫進 pty 的啟動指令，預設就是 CLI 的名字，使用者可改。*/
   startupCommand?: string;
 }
@@ -109,6 +111,46 @@ export const TYPE_LABELS: Record<SessionType, string> = {
 
 export const DEFAULT_SSH_PORT = 22;
 
-export function defaultStartupCommand(type: CliSessionType): string {
-  return type;
+/** 互動式 CLI 各權限等級對應的旗標；沒有旗標 (例如 opencode edit) 就是空字串。*/
+const CLI_PERMISSION_FLAGS: Record<CliSessionType, Record<AgentPermission, string>> = {
+  claude: {
+    readonly: '--permission-mode plan',
+    edit: '--permission-mode acceptEdits',
+    full: '--dangerously-skip-permissions',
+  },
+  codex: {
+    readonly: '--sandbox read-only',
+    edit: '--sandbox workspace-write',
+    full: '--sandbox danger-full-access',
+  },
+  agy: {
+    readonly: '--mode plan',
+    edit: '--mode accept-edits',
+    full: '--dangerously-skip-permissions',
+  },
+  muse: {
+    readonly: '--approval-mode untrusted --disable-write',
+    edit: '--approval-mode never',
+    full: '--approval-mode never',
+  },
+  opencode: {
+    readonly: '--agent plan',
+    edit: '',
+    full: '--auto',
+  },
+};
+
+export function cliPermissionFlags(
+  type: CliSessionType,
+  permission?: AgentPermission,
+): string {
+  return permission ? CLI_PERMISSION_FLAGS[type][permission] : '';
+}
+
+export function defaultStartupCommand(
+  type: CliSessionType,
+  permission?: AgentPermission,
+): string {
+  const flags = cliPermissionFlags(type, permission);
+  return flags ? `${type} ${flags}` : type;
 }

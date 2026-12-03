@@ -44,6 +44,7 @@ export class NewConnectionDialog implements DialogPort {
   private readonly errors = $<HTMLParagraphElement>('f-errors');
   private readonly saveProfile = $<HTMLInputElement>('f-save');
   private readonly roleName = $('f-agent-role-name');
+  private readonly cliPermissionSelect = $<HTMLSelectElement>('f-cli-permission');
   private readonly permissionSelect = $<HTMLSelectElement>('f-agent-permission');
 
   /** 選著的角色；沒選就是「無」(不套任何前置指示)。*/
@@ -65,6 +66,7 @@ export class NewConnectionDialog implements DialogPort {
     this.cwd.addEventListener('input', () => void this.refreshDirectory());
     this.browse.addEventListener('click', () => void this.browseDirectory());
     this.fillPermissions();
+    this.cliPermissionSelect.addEventListener('change', () => this.syncStartupCommand());
     $('f-agent-role-pick').addEventListener('click', () =>
       this.picker.open(this.role?.id, (role) => this.setRole(role)),
     );
@@ -76,11 +78,30 @@ export class NewConnectionDialog implements DialogPort {
 
   /** 權限的三檔；「完全放行」的標籤自己帶著警語。*/
   private fillPermissions(): void {
+    const defaultOption = document.createElement('option');
+    defaultOption.value = '';
+    defaultOption.textContent = '預設（CLI 預設）';
+    this.cliPermissionSelect.appendChild(defaultOption);
     for (const permission of PERMISSIONS) {
+      const cliOption = document.createElement('option');
+      cliOption.value = permission;
+      cliOption.textContent = PERMISSION_LABELS[permission];
+      this.cliPermissionSelect.appendChild(cliOption);
+
       const option = document.createElement('option');
       option.value = permission;
       option.textContent = PERMISSION_LABELS[permission];
       this.permissionSelect.appendChild(option);
+    }
+  }
+
+  private get cliPermission(): AgentPermission | undefined {
+    return (this.cliPermissionSelect.value || undefined) as AgentPermission | undefined;
+  }
+
+  private syncStartupCommand(): void {
+    if (isCliType(this.type)) {
+      $<HTMLInputElement>('f-startup').value = defaultStartupCommand(this.type, this.cliPermission);
     }
   }
 
@@ -95,11 +116,15 @@ export class NewConnectionDialog implements DialogPort {
     this.roleName.textContent = this.role ? roleTagText(this.role) : '無';
   }
 
-  open(type?: NewConnectionType): void {
+  open(type?: NewConnectionType, cwd?: string, cliPermission?: AgentPermission | ''): void {
+    if (cliPermission !== undefined) this.cliPermissionSelect.value = cliPermission;
     if (type) {
       this.typeSelect.value = type;
       this.syncFields();
+    } else if (cliPermission !== undefined) {
+      this.syncStartupCommand();
     }
+    if (cwd !== undefined) this.cwd.value = cwd;
     this.errors.textContent = '';
     this.dialog.showModal();
     void this.refreshDirectory();
@@ -142,9 +167,7 @@ export class NewConnectionDialog implements DialogPort {
     for (const group of document.querySelectorAll<HTMLElement>('.field-group')) {
       group.hidden = group.dataset.for !== wanted;
     }
-    if (isCliType(this.type)) {
-      $<HTMLInputElement>('f-startup').value = defaultStartupCommand(this.type);
-    }
+    this.syncStartupCommand();
   }
 
   private submit(event: Event): void {
@@ -192,14 +215,20 @@ export class NewConnectionDialog implements DialogPort {
       case 'codex':
       case 'agy':
       case 'muse':
-      case 'opencode':
+      case 'opencode': {
+        const permission = this.cliPermission;
+        const startup = value('f-startup');
+        const defaultCmd = defaultStartupCommand(this.type, permission);
         return {
           type: this.type,
           name,
           cwd,
           baseShell: 'powershell',
-          startupCommand: value('f-startup') || undefined,
+          permission,
+          // 沒自己改寫指令時留 undefined，讓 ShellFactory 能把「CLI 設定」(-m) 與權限旗標合在一起。
+          startupCommand: startup && startup !== defaultCmd ? startup : undefined,
         };
+      }
 
       case 'agent':
         return {

@@ -82,6 +82,71 @@ test.describe('新連接對話框的驗證', () => {
     await expect(window.locator('#f-cwd-label')).toHaveText('本機工作目錄');
   });
 
+  test('開啟終端可以選工作目錄並帶進新終端或進階連接', async () => {
+    await window.click('#btn-quick-launch');
+    await expect(window.locator('#quick-launch')).toBeVisible();
+    const cwd = await app.evaluate(() => process.cwd());
+    await expect(window.locator('#launch-cwd-path')).toHaveText(cwd);
+
+    const selected = join(root, 'docs');
+    await app.evaluate(({ dialog }, selected) => {
+      const original = dialog.showOpenDialog;
+      dialog.showOpenDialog = async () => {
+        dialog.showOpenDialog = original;
+        return { canceled: false, filePaths: [selected] };
+      };
+    }, selected);
+    await window.click('#launch-cwd-browse');
+    await expect(window.locator('#launch-cwd')).toHaveValue(selected);
+    await expect(window.locator('#launch-cwd-path')).toHaveText(selected);
+
+    // 切到進階連接時會帶入剛剛選的目錄。
+    await window.click('#launch-advanced');
+    await expect(window.locator('#new-connection')).toBeVisible();
+    await expect(window.locator('#f-cwd')).toHaveValue(selected);
+    await window.click('#f-cancel');
+    await expect(window.locator('#new-connection')).toBeHidden();
+
+    // 直接在選定目錄開啟 PowerShell。
+    await window.click('#btn-quick-launch');
+    await expect(window.locator('#launch-cwd')).toHaveValue(selected);
+    await window.click('#quick-launch [data-launch="powershell"]');
+    await expect(window.locator('#quick-launch')).toBeHidden();
+    await expect(activeRows(window)).toContainText('docs>', { timeout: 30_000 });
+  });
+
+  test('互動終端權限選單會自動同步啟動指令並從開啟終端帶入進階連接', async () => {
+    await window.click('#btn-quick-launch');
+    await expect(window.locator('#quick-launch')).toBeVisible();
+    await expect(window.locator('#launch-permission')).toHaveValue('');
+    await window.selectOption('#launch-permission', 'full');
+
+    // 切到進階連接會沿用已選權限，切換 CLI 時啟動指令跟著套用對應旗標。
+    await window.click('#launch-advanced');
+    await expect(window.locator('#new-connection')).toBeVisible();
+    await window.selectOption('#f-type', 'claude');
+    await expect(window.locator('#f-cli-permission')).toHaveValue('full');
+    await expect(window.locator('#f-startup')).toHaveValue('claude --dangerously-skip-permissions');
+
+    await window.selectOption('#f-type', 'agy');
+    await expect(window.locator('#f-startup')).toHaveValue('agy --dangerously-skip-permissions');
+    await window.selectOption('#f-cli-permission', 'readonly');
+    await expect(window.locator('#f-startup')).toHaveValue('agy --mode plan');
+
+    await window.selectOption('#f-type', 'codex');
+    await expect(window.locator('#f-startup')).toHaveValue('codex --sandbox read-only');
+    await window.selectOption('#f-cli-permission', '');
+    await expect(window.locator('#f-startup')).toHaveValue('codex');
+
+    await window.click('#f-cancel');
+    await expect(window.locator('#new-connection')).toBeHidden();
+    // 還原快速啟動權限為預設，避免影響後續測試。
+    await window.click('#btn-quick-launch');
+    await window.selectOption('#launch-permission', '');
+    await window.click('#quick-launch button[type="submit"]');
+    await expect(window.locator('#quick-launch')).toBeHidden();
+  });
+
   test('SSH 沒填主機：對話框不關，顯示「請輸入主機位址」', async () => {
     await openDialog('ssh');
     await window.fill('#f-host', '');
@@ -218,6 +283,7 @@ test('WSL 指定不存在的發行版：終端機裡看得到錯誤，app 不會
     void dialog.dismiss();
   });
 
+  await expect(window.locator('#btn-new')).toBeVisible();
   await window.evaluate(() =>
     globalThis.window.myterminal.createSession({ type: 'wsl', distro: 'NoSuchDistro' }, 80, 24),
   );

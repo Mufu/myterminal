@@ -1,4 +1,5 @@
 import type { ConnectionProfile } from './profile';
+import { isAgentPermission } from './agent';
 import type { RoleInfo } from './roles';
 import { missingRoleReason, roleMissing } from './roles';
 
@@ -41,6 +42,9 @@ export function validateProfile(
       // 省略代表用預設值 (就是 CLI 的名字)；填了但只有空白才是錯的。
       if (profile.startupCommand !== undefined && !profile.startupCommand.trim()) {
         errors.push('請輸入啟動指令');
+      }
+      if (profile.permission !== undefined && !isAgentPermission(profile.permission)) {
+        errors.push(`權限不存在：${String(profile.permission)}`);
       }
       break;
 

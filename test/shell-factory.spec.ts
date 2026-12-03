@@ -85,6 +85,61 @@ describe('ShellFactory', () => {
     expect(spec.startupCommand).toBe('opencode');
   });
 
+  it('互動式 CLI 依權限等級補上各家對應旗標', () => {
+    expect(factory.create({ type: 'claude', baseShell: 'powershell', permission: 'readonly' }).startupCommand).toBe(
+      'claude --permission-mode plan',
+    );
+    expect(factory.create({ type: 'claude', baseShell: 'powershell', permission: 'edit' }).startupCommand).toBe(
+      'claude --permission-mode acceptEdits',
+    );
+    expect(factory.create({ type: 'claude', baseShell: 'powershell', permission: 'full' }).startupCommand).toBe(
+      'claude --dangerously-skip-permissions',
+    );
+    expect(factory.create({ type: 'codex', baseShell: 'powershell', permission: 'readonly' }).startupCommand).toBe(
+      'codex --sandbox read-only',
+    );
+    expect(factory.create({ type: 'codex', baseShell: 'powershell', permission: 'edit' }).startupCommand).toBe(
+      'codex --sandbox workspace-write',
+    );
+    expect(factory.create({ type: 'codex', baseShell: 'powershell', permission: 'full' }).startupCommand).toBe(
+      'codex --sandbox danger-full-access',
+    );
+    expect(factory.create({ type: 'agy', baseShell: 'powershell', permission: 'readonly' }).startupCommand).toBe(
+      'agy --mode plan',
+    );
+    expect(factory.create({ type: 'agy', baseShell: 'powershell', permission: 'edit' }).startupCommand).toBe(
+      'agy --mode accept-edits',
+    );
+    expect(factory.create({ type: 'agy', baseShell: 'powershell', permission: 'full' }).startupCommand).toBe(
+      'agy --dangerously-skip-permissions',
+    );
+    expect(factory.create({ type: 'muse', baseShell: 'powershell', permission: 'readonly' }).startupCommand).toBe(
+      'muse --approval-mode untrusted --disable-write',
+    );
+    expect(factory.create({ type: 'muse', baseShell: 'powershell', permission: 'full' }).startupCommand).toBe(
+      'muse --approval-mode never',
+    );
+    expect(factory.create({ type: 'opencode', baseShell: 'powershell', permission: 'readonly' }).startupCommand).toBe(
+      'opencode --agent plan',
+    );
+    expect(factory.create({ type: 'opencode', baseShell: 'powershell', permission: 'edit' }).startupCommand).toBe(
+      'opencode',
+    );
+    expect(factory.create({ type: 'opencode', baseShell: 'powershell', permission: 'full' }).startupCommand).toBe(
+      'opencode --auto',
+    );
+  });
+
+  it('自訂啟動指令優先於權限旗標', () => {
+    const spec = factory.create({
+      type: 'agy',
+      baseShell: 'powershell',
+      permission: 'full',
+      startupCommand: 'agy --model gemini-4-neon',
+    });
+    expect(spec.startupCommand).toBe('agy --model gemini-4-neon');
+  });
+
   it('自訂命令原樣傳出', () => {
     const spec = factory.create({ type: 'custom', file: 'cmd.exe', args: ['/k', 'dir'] });
     expect(spec.file).toBe('RESOLVED(cmd.exe)');
