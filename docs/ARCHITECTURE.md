@@ -55,8 +55,8 @@ flowchart TB
     SessionManager --> IPtySpawner
     SessionManager --> IAgentRunner
     IPtySpawner --> NodePty["node-pty (conpty)"]
-    IAgentRunner --> AgentCli["claude -p / codex exec"]
-    CliAuthProbe --> AuthCli["claude auth status / codex login status /<br/>muse --version + ~/.config/muse/auth.json /<br/>opencode auth list"]
+    IAgentRunner --> AgentCli["claude -p / codex exec / agy -p /<br/>muse exec / opencode run"]
+    CliAuthProbe --> AuthCli["claude auth status / codex login status /<br/>agy usage --json / muse --version + auth.json /<br/>opencode auth list"]
   end
 
   subgraph shared["shared (三方共用型別)"]
@@ -191,7 +191,7 @@ renderer 那一側是 `AppState.roles`（開機是內建五個，`roles:list` �
 
 ## CLI 設定 (CliAuthStore + 金鑰縫線)
 
-四支互動式 CLI（Claude / Codex / Muse / OpenCode）各自可以選「登入」或
+五支互動式 CLI（Claude / Codex / Antigravity / Muse / OpenCode）各自可以選「登入」或
 「API 金鑰」。使用者怎麼選、以及加密後的金鑰，存在
 `join(app.getPath('userData'), 'cli-auth.json')`。
 
@@ -243,11 +243,12 @@ Muse 跑在 WSL 基礎 shell 上時要靠它把 `META_API_KEY` 帶進 Linux 那�
 `ipc.ts` 記著哪些工作階段是登入用的；那一個結束時重跑一次
 `probeCliAuth()`，把新的 `CliAuthStatus` 用 `cli:auth-changed` 推給 renderer。
 
-### 探測四支 CLI
+### 探測五支 CLI
 
-`probeCliAuth()` 仍然走 `IProcessSpawner`，四個行程同時問、任何一邊失敗只是
+`probeCliAuth()` 仍然走 `IProcessSpawner`，五個行程同時問、任何一邊失敗只是
 那一邊變成「無法判斷」。兩個新的比較特別：
 
+- **Antigravity (`agy`)** 是原生 `.exe`（跟 `claude` 相同，不經 `cmd.exe`），跑 `agy usage --json` 確認 Google 帳號登入狀態。
 - **Muse** 沒有「看登入狀態」的指令，所以是 `cmd.exe /c muse --version`
   先確認裝了沒有，再讀 `~/.config/muse/auth.json`（Windows 與 WSL 同一條
   相對路徑）判斷是帳號登入還是 API 金鑰。讀檔是另一條注入進來的

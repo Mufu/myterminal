@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { cliInjection, cliSecrets, MUSE_WSLENV } from '../src/main/cli-secrets';
+import { AGY_WSLENV, cliInjection, cliSecrets, MUSE_WSLENV } from '../src/main/cli-secrets';
 import { CliAuthStore } from '../src/main/cli-auth-store';
 import type { Cipher } from '../src/main/cli-auth-store';
 import { ShellFactory, mergeWslenv } from '../src/main/shell-factory';
@@ -24,6 +24,17 @@ describe('cliInjection 的環境變數對應', () => {
     expect(cliInjection('codex', apiKey(), KEY, 'powershell').env).toEqual({
       OPENAI_API_KEY: KEY,
     });
+  });
+
+  it('Antigravity 用 GEMINI_API_KEY，跑在 WSL 裡會帶 WSLENV', () => {
+    expect(cliInjection('agy', apiKey(), KEY, 'powershell').env).toEqual({
+      GEMINI_API_KEY: KEY,
+    });
+    expect(cliInjection('agy', apiKey(), KEY, 'wsl').env).toEqual({
+      GEMINI_API_KEY: KEY,
+      WSLENV: AGY_WSLENV,
+    });
+    expect(cliInjection('agy', login, KEY, 'powershell').env).toEqual({});
   });
 
   it('Muse 在 Windows 原生執行時只要 META_API_KEY', () => {

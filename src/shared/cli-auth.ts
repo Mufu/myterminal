@@ -43,6 +43,7 @@ export const providerNeedsKey = (provider: ApiProvider): boolean =>
 export const CLI_SUPPORTS_LOGIN: Record<CliId, boolean> = {
   claude: true,
   codex: true,
+  agy: true,
   muse: true,
   opencode: false,
 };
@@ -64,6 +65,7 @@ export interface CliAuthSetting {
 const LOGIN_COMMANDS: Record<CliId, string> = {
   claude: 'claude auth login',
   codex: 'codex login',
+  agy: 'agy',
   muse: 'muse login',
   opencode: '',
 };
@@ -193,6 +195,37 @@ export function parseOpencodeAuth(stdout: string, hasStoredKey = false): CliAuth
   if (!match) return UNKNOWN_AUTH;
   if (Number(match[1]) > 0) return API_KEY;
   return hasStoredKey ? API_KEY : NOT_LOGGED_IN;
+}
+
+/**
+ * `agy usage --json` 成功時印一份 JSON：
+ * {"conversation_id":"","status":"SUCCESS","response":"...","command":{"name":"usage","data":{...}}}
+ * 未登入或認證失敗時 status 不是 SUCCESS 或錯誤訊息會提到登入 / auth / credentials。
+ */
+export function parseAgyAuth(stdout: string): CliAuth {
+  const trimmed = stdout.trim();
+  if (!trimmed) return UNKNOWN_AUTH;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    if (/not logged in|unauthenticated|sign in|login required|authenticate/i.test(trimmed)) {
+      return NOT_LOGGED_IN;
+    }
+    return UNKNOWN_AUTH;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return UNKNOWN_AUTH;
+  }
+  const { status, error } = parsed as Record<string, unknown>;
+  if (status === 'SUCCESS') {
+    return { loggedIn: true, mode: 'subscription', plan: 'Google', label: 'Google 帳號' };
+  }
+  if (typeof error === 'string' && /not logged in|unauthenticated|sign in|login|auth|credential/i.test(error)) {
+    return NOT_LOGGED_IN;
+  }
+  if (status === 'ERROR') return NOT_LOGGED_IN;
+  return UNKNOWN_AUTH;
 }
 
 /** 金額三位小數 (一次 claude 呼叫大約 $0.09)；不是 API 帳單的就加上「≈」。*/

@@ -78,6 +78,7 @@ const run = (over: Partial<RunState> = {}): RunState => ({
 const auth = (): CliAuthStatus => ({
   claude: { loggedIn: true, mode: 'subscription', plan: 'max', label: 'Max 訂閱' },
   codex: { loggedIn: false, mode: 'unknown', label: '未登入' },
+  agy: { loggedIn: true, mode: 'subscription', plan: 'Google', label: 'Google 帳號' },
   muse: { loggedIn: false, mode: 'unknown', label: '未登入' },
   opencode: { loggedIn: true, mode: 'api', label: 'API 金鑰' },
 });
@@ -89,13 +90,13 @@ beforeEach(() => {
 });
 
 describe('buildAssistantContext', () => {
-  it('什麼都沒有時只寫畫面、沒有工作階段、四支 CLI 還在偵測', () => {
+  it('什麼都沒有時只寫畫面、沒有工作階段、五支 CLI 還在偵測', () => {
     expect(buildAssistantContext(state)).toBe(
       [
         '[目前狀態]',
         '畫面：終端機',
         '工作階段：無',
-        'CLI：Claude · 偵測中…、Codex · 偵測中…、Muse · 偵測中…、OpenCode · 偵測中…',
+        'CLI：Claude · 偵測中…、Codex · 偵測中…、Antigravity · 偵測中…、Muse · 偵測中…、OpenCode · 偵測中…',
         '工作流執行：無',
       ].join('\n'),
     );
@@ -132,7 +133,7 @@ describe('buildAssistantContext', () => {
   it('CLI 那一行跟頁尾的晶片同一份字', () => {
     state.setCliAuth(auth());
     expect(buildAssistantContext(state)).toContain(
-      'CLI：Claude · Max 訂閱、Codex · 未登入、Muse · 未登入、OpenCode · API 金鑰',
+      'CLI：Claude · Max 訂閱、Codex · 未登入、Antigravity · Google 帳號、Muse · 未登入、OpenCode · API 金鑰',
     );
   });
 

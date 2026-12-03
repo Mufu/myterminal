@@ -13,15 +13,16 @@ export type SessionType =
   | 'ssh'
   | 'claude'
   | 'codex'
+  | 'agy'
   | 'muse'
   | 'opencode'
   | 'custom'
   | 'agent';
 
-/** 開一個互動式 CLI 的工作階段型別；也是「CLI 設定」那一頁的四個列。*/
-export type CliSessionType = 'claude' | 'codex' | 'muse' | 'opencode';
+/** 開一個互動式 CLI 的工作階段型別；也是「CLI 設定」那一頁的五個列。*/
+export type CliSessionType = 'claude' | 'codex' | 'agy' | 'muse' | 'opencode';
 
-export const CLI_TYPES: readonly CliSessionType[] = ['claude', 'codex', 'muse', 'opencode'];
+export const CLI_TYPES: readonly CliSessionType[] = ['claude', 'codex', 'agy', 'muse', 'opencode'];
 
 export const isCliType = (type: SessionType): type is CliSessionType =>
   (CLI_TYPES as readonly SessionType[]).includes(type);
@@ -99,6 +100,7 @@ export const TYPE_LABELS: Record<SessionType, string> = {
   ssh: 'SSH',
   claude: 'Claude',
   codex: 'Codex',
+  agy: 'Antigravity',
   muse: 'Muse',
   opencode: 'OpenCode',
   custom: '自訂',

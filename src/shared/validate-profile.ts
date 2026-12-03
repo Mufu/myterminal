@@ -35,6 +35,7 @@ export function validateProfile(
 
     case 'claude':
     case 'codex':
+    case 'agy':
     case 'muse':
     case 'opencode':
       // 省略代表用預設值 (就是 CLI 的名字)；填了但只有空白才是錯的。

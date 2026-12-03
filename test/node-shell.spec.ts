@@ -118,6 +118,9 @@ describe('工作階段的名字與終端機', () => {
     expect(cliSessionName('我的流程', node({ kind: 'opencode' }, '實作'))).toBe(
       '我的流程 · 實作 OpenCode',
     );
+    expect(cliSessionName('我的流程', node({ kind: 'agy' }, '實作'))).toBe(
+      '我的流程 · 實作 Antigravity',
+    );
   });
 
   it('沒選終端機就是 PowerShell', () => {

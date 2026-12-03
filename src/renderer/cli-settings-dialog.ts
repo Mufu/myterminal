@@ -206,6 +206,7 @@ export class CliSettingsDialog implements DialogPort {
       !apiKeyMode && this.setting(id)?.mode !== 'apiKey';
     $<HTMLButtonElement>(`cli-${id}-clear`).hidden = !apiKeyMode || !this.setting(id)?.hasKey;
     if (id === 'codex') $('cli-codex-key-hint').hidden = !apiKeyMode;
+    if (id === 'agy') $('cli-agy-key-hint').hidden = !apiKeyMode;
     if (id === 'opencode') {
       const provider = $<HTMLSelectElement>('cli-opencode-provider');
       const needsKey = providerNeedsKey(provider.value as ApiProvider);

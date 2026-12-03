@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   agentRunners,
+  AgyRunner,
   ClaudeCodeRunner,
   CodexRunner,
   MuseRunner,
@@ -485,11 +486,142 @@ describe('OpenCodeRunner 解析真實輸出', () => {
   });
 });
 
+describe('AgyRunner 組出來的命令列', () => {
+  it('直接跑原生 agy，唯讀用 --mode plan，提示走 -p=<prompt>', () => {
+    new AgyRunner(spawner).start(task({ kind: 'agy' }));
+    const spec = spawner.last().spec;
+
+    expect(spec.file).toBe('agy');
+    expect(spec.args).toEqual([
+      '--output-format',
+      'stream-json',
+      '--mode',
+      'plan',
+      '-p=只回覆 AGENT_SPIKE_OK，不要做別的事',
+    ]);
+    expect(spec.cwd).toBe('C:/tmp');
+    expect(spec.stdin).toBeUndefined();
+  });
+
+  it.each([
+    ['readonly', ['--mode', 'plan']],
+    ['edit', ['--mode', 'accept-edits']],
+    ['full', ['--dangerously-skip-permissions']],
+  ] as const)('%s 對應 %s', (permission, flags) => {
+    new AgyRunner(spawner).start(task({ kind: 'agy', permission }));
+    expect(spawner.last().spec.args).toEqual([
+      '--output-format',
+      'stream-json',
+      ...flags,
+      '-p=只回覆 AGENT_SPIKE_OK，不要做別的事',
+    ]);
+  });
+
+  it('resumeId 走 --resume', () => {
+    new AgyRunner(spawner).start(task({ kind: 'agy', permission: 'edit', resumeId: 'conv-1' }));
+    expect(spawner.last().spec.args).toEqual([
+      '--output-format',
+      'stream-json',
+      '--mode',
+      'accept-edits',
+      '--resume',
+      'conv-1',
+      '-p=只回覆 AGENT_SPIKE_OK，不要做別的事',
+    ]);
+  });
+
+  it('注入 GEMINI_API_KEY 時自動補上 --settings 切換為 gemini provider', () => {
+    const secrets: CliSecrets = () => ({ env: { GEMINI_API_KEY: 'gm-key' } });
+    new AgyRunner(spawner, secrets).start(task({ kind: 'agy' }));
+    expect(spawner.last().spec.args).toContain('--settings');
+    expect(spawner.last().spec.args).toContain('{"modelProvider":"gemini"}');
+    expect(spawner.last().spec.env).toEqual({ GEMINI_API_KEY: 'gm-key' });
+  });
+
+  it('agy 沒有 --append-system-prompt，角色的前置指示接在提示前面', () => {
+    new AgyRunner(spawner).start(task({ kind: 'agy', systemPrompt: '你是審查者。' }));
+    expect(spawner.last().spec.args.at(-1)).toBe(
+      '-p=你是審查者。\n\n只回覆 AGENT_SPIKE_OK，不要做別的事',
+    );
+  });
+});
+
+describe('AgyRunner 解析真實輸出', () => {
+  it('把 test/fixtures/agy-stream-json.jsonl 轉成 init + text + result (含 token 與耗時)', () => {
+    const events = run(
+      new AgyRunner(spawner),
+      task({ kind: 'agy' }),
+      fixture('agy-stream-json.jsonl'),
+    );
+
+    expect(events).toEqual([
+      { type: 'init', sessionId: 'a50a5aeb-7fbd-4006-9e36-f4acdeaf5fe6' },
+      { type: 'text', text: 'AGY_PLAN_OK' },
+      {
+        type: 'result',
+        ok: true,
+        text: 'AGY_PLAN_OK',
+        sessionId: 'a50a5aeb-7fbd-4006-9e36-f4acdeaf5fe6',
+        durationMs: 5171,
+        tokens: { input: 10034, output: 160, total: 10194 },
+        exitCode: 0,
+      },
+    ]);
+  });
+
+  it('tool 的 ACTIVE/DONE 只報一次，摘要取 Path，多個 text_delta 合併成一段 text', () => {
+    const events = run(
+      new AgyRunner(spawner),
+      task({ kind: 'agy' }),
+      fixture('agy-stream-json-tools.jsonl'),
+    );
+
+    expect(events).toEqual([
+      { type: 'init', sessionId: 'd39fdf33-d1b8-4406-ac29-cacf0a49faff' },
+      {
+        type: 'tool',
+        name: 'read_file',
+        summary: 'D:\\AndroidStudioProjects\\claude_code\\myterminal\\package.json',
+      },
+      { type: 'text', text: 'myterminal' },
+      {
+        type: 'result',
+        ok: true,
+        text: 'myterminal',
+        sessionId: 'd39fdf33-d1b8-4406-ac29-cacf0a49faff',
+        durationMs: 46403,
+        tokens: { input: 14146, output: 148, total: 14294 },
+        exitCode: 0,
+      },
+    ]);
+  });
+
+  it('status 為 ERROR 時變成失敗的 result，訊息取 error', () => {
+    const line =
+      '{"event":"result","result":{"conversation_id":"c-1","status":"ERROR","response":"","error":"unauthenticated","duration_seconds":0.02,"num_turns":0,"usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0}}}';
+
+    const events = run(new AgyRunner(spawner), task({ kind: 'agy' }), line, 1);
+
+    expect(events).toEqual([
+      {
+        type: 'result',
+        ok: false,
+        text: 'unauthenticated',
+        sessionId: 'c-1',
+        durationMs: 20,
+        tokens: undefined,
+        exitCode: 1,
+      },
+    ]);
+  });
+});
+
 describe('agentRunners', () => {
-  it('四種 kind 各配一個 runner', () => {
+  it('五種 kind 各配一個 runner', () => {
     const factory = agentRunners();
     expect(factory('claude')).toBeInstanceOf(ClaudeCodeRunner);
     expect(factory('codex')).toBeInstanceOf(CodexRunner);
+    expect(factory('agy')).toBeInstanceOf(AgyRunner);
     expect(factory('muse')).toBeInstanceOf(MuseRunner);
     expect(factory('opencode')).toBeInstanceOf(OpenCodeRunner);
   });

@@ -14,6 +14,7 @@ export function profileMeta(profile: SavedProfile): string {
       return profile.distro ?? '';
     case 'claude':
     case 'codex':
+    case 'agy':
     case 'muse':
     case 'opencode':
       return profile.startupCommand ?? defaultStartupCommand(profile.type);

@@ -79,6 +79,7 @@ describe('cardOverlay', () => {
   const auth: CliAuthStatus = {
     claude: { loggedIn: true, mode: 'subscription', label: 'Max 訂閱' },
     codex: { loggedIn: true, mode: 'api', label: 'API 金鑰' },
+    agy: { loggedIn: true, mode: 'subscription', label: 'Google 帳號' },
     muse: { loggedIn: true, mode: 'subscription', label: 'Meta 帳號' },
     opencode: { loggedIn: true, mode: 'api', label: 'API 金鑰' },
   };

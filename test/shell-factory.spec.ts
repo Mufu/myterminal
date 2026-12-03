@@ -65,6 +65,13 @@ describe('ShellFactory', () => {
     expect(spec.startupCommand).toBe('codex --model o3');
   });
 
+  it('Antigravity 預設跑在 PowerShell 上，WSL 也可以', () => {
+    const spec = factory.create({ type: 'agy', baseShell: 'powershell' });
+    expect(spec.file).toBe('RESOLVED(powershell.exe)');
+    expect(spec.startupCommand).toBe('agy');
+    expect(factory.create({ type: 'agy', baseShell: 'wsl' }).file).toBe('RESOLVED(wsl.exe)');
+  });
+
   it('Muse 預設跑在 PowerShell 上 (Windows 有原生安裝)，WSL 也可以', () => {
     const spec = factory.create({ type: 'muse', baseShell: 'powershell' });
     expect(spec.file).toBe('RESOLVED(powershell.exe)');

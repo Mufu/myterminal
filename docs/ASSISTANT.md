@@ -17,7 +17,7 @@
 
 # myterminal 操作手冊
 
-myterminal 是一個 Windows 桌面終端機管理員，在同一個視窗裡管理 PowerShell、SSH、`claude`、`codex`、`muse`、`opencode` 等工作階段，也能跑「Agent 任務」。中央最多可同時顯示四個終端機，一格時滿版，兩格左右排列，三至四格以 2×2 排列。要編輯或執行工作流時，請先開啟獨立的 myterminal 工作流程式。
+myterminal 是一個 Windows 桌面終端機管理員，在同一個視窗裡管理 PowerShell、SSH、`claude`、`codex`、`agy`（Antigravity）、`muse`、`opencode` 等工作階段，也能跑「Agent 任務」。中央最多可同時顯示四個終端機，一格時滿版，兩格左右排列，三至四格以 2×2 排列。要編輯或執行工作流時，請先開啟獨立的 myterminal 工作流程式。
 
 ## 1. 畫面配置
 
@@ -34,7 +34,7 @@ myterminal 是一個 Windows 桌面終端機管理員，在同一個視窗裡管
 
 ## 2. 新連接（建立工作階段）
 
-按「開啟終端」選 PowerShell、Claude 或 Codex。「更多」裡有 Muse、OpenCode、SSH、Agent 任務與自訂命令。四格已滿時，可選「在目前格開啟」或「在背景開啟」。
+按「開啟終端」選 PowerShell、Claude、Codex 或 Antigravity。「更多」裡有 Muse、OpenCode、SSH、Agent 任務與自訂命令。四格已滿時，可選「在目前格開啟」或「在背景開啟」。
 
 按「進階連接」開「新連接」對話框。欄位會隨「類型」改變。
 
@@ -44,9 +44,10 @@ myterminal 是一個 Windows 桌面終端機管理員，在同一個視窗裡管
 | SSH (plink) | `plink.exe -ssh -no-antispoof -P <埠> <使用者>@<主機>` | 「主機」「連接埠」（預設 22）「使用者」 |
 | Claude | PowerShell 開起來後送出 `claude` | 「啟動指令」 |
 | Codex | 同上，送出 `codex` | 同上 |
+| Antigravity | 同上，送出 `agy` | 同上 |
 | Muse | 同上，送出 `muse` | 同上 |
 | OpenCode | 同上，送出 `opencode`；「CLI 設定」填了型號就是 `opencode -m <供應商>/<型號>` | 同上 |
-| Agent 任務 | 四支 CLI 的無介面模式跑一次，見第 7 節 | 「執行者」「角色」「任務」「權限」 |
+| Agent 任務 | 五支 CLI 的無介面模式跑一次，見第 8 節 | 「執行者」「角色」「任務」「權限」 |
 | 自訂命令 | 自己指定執行檔與參數 | 「執行檔」「參數」（空白分隔，雙引號裡的空白會保留，`\"` 是一個引號） |
 
 所有類型共用的欄位：「名稱」（留空自動命名）、「工作目錄」（留空用預設目錄）、「儲存此連線設定」。
@@ -102,7 +103,7 @@ myterminal 是一個 Windows 桌面終端機管理員，在同一個視窗裡管
 - 狀態是「執行中」或「已結束」，左邊一顆狀態點。
 - 點那一列切換中間顯示的終端機。
 - 滑過那一列右邊出現 **✕**，按下去關閉那個工作階段。
-- Agent 任務或工作流節點跑出來的工作階段，滑過去會多一顆 **「接手」**：開一個**真的互動式**工作階段接續同一段 CLI 對話（`claude --resume <id>`、`codex resume <id>`、`muse resume <id>`、`opencode --session <id>`）。
+- Agent 任務或工作流節點跑出來的工作階段，滑過去會多一顆 **「接手」**：開一個**真的互動式**工作階段接續同一段 CLI 對話（`claude --resume <id>`、`codex resume <id>`、`agy --resume <id>`、`muse resume <id>`、`opencode --session <id>`）。
 - 用「完全放行」跑出來的那一列，類型標籤旁邊多一個「完全放行」標記；接手時也會帶著同一個旗標。
 - 已結束的工作階段畫面留著，可以捲、可以複製，只是不會再有輸出。
 
@@ -126,6 +127,7 @@ myterminal 是一個 Windows 桌面終端機管理員，在同一個視窗裡管
 | --- | --- | --- |
 | Claude | `claude auth login` | `ANTHROPIC_API_KEY` |
 | Codex | `codex login` | `OPENAI_API_KEY` |
+| Antigravity | `agy` | `GEMINI_API_KEY` |
 | Muse | `muse login` | `META_API_KEY` |
 | OpenCode | **沒有登入**，只有金鑰 | 依「供應商」：`ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` / `OPENROUTER_API_KEY` |
 
@@ -155,7 +157,7 @@ AGENT_E2E_OK
 
 | 欄位 | 說明 |
 | --- | --- |
-| 「執行者」 | Claude／Codex／Muse／OpenCode |
+| 「執行者」 | Claude／Codex／Antigravity／Muse／OpenCode |
 | 「角色」 | 按「選擇…」開角色選擇器，見第 9 節。選了就在任務前面加一段前置指示。換角色時「權限」會跟著跳到那個角色的預設值。按「清除」回到「無」 |
 | 「任務」 | 要它做什麼（多行沒問題） |
 | 「工作目錄」 | 留空用家目錄 |
@@ -165,9 +167,9 @@ AGENT_E2E_OK
 
 | 畫面上 | 意思 | 各家 CLI |
 | --- | --- | --- |
-| 「唯讀」 | 會讀、會回答，但不能寫 | claude `--permission-mode plan`、codex `--sandbox read-only`、muse `--approval-mode untrusted --disable-write`、opencode `--agent plan` |
-| 「可修改檔案」 | 改得了檔案 | claude `acceptEdits`、codex `workspace-write`、muse `--approval-mode never`、opencode 預設 |
-| 「完全放行（會執行任何指令）」 | 什麼指令都擋不住 | claude `bypassPermissions`、codex `danger-full-access`、muse `never`、opencode `--auto` |
+| 「唯讀」 | 會讀、會回答，但不能寫 | claude `--permission-mode plan`、codex `--sandbox read-only`、agy `--mode plan`、muse `--approval-mode untrusted --disable-write`、opencode `--agent plan` |
+| 「可修改檔案」 | 改得了檔案 | claude `acceptEdits`、codex `workspace-write`、agy `--mode accept-edits`、muse `--approval-mode never`、opencode 預設 |
+| 「完全放行（會執行任何指令）」 | 什麼指令都擋不住 | claude `bypassPermissions`、codex `danger-full-access`、agy `--dangerously-skip-permissions`、muse `never`、opencode `--auto` |
 
 **重要的坑：Claude 的「可修改檔案」改得了檔案，卻會擋掉 Bash 指令**（實測 `git --version`、`npm --version` 都被擋），所以「實作完要跑測試」這種事做不到。**要跑測試就得選「完全放行」**，代價是那一次執行什麼指令都擋不住。選了「完全放行」時終端機的任務標頭會多一個 `[完全放行]`。
 
@@ -364,7 +366,7 @@ AGENT_E2E_OK
 | 按鈕 | 做什麼 |
 | --- | --- |
 | 「開終端機」 | 用這個節點的工作目錄開一個互動式終端，預設使用 PowerShell |
-| 「開終端機並啟動 Claude／Codex／Muse／OpenCode」 | 同上，再把那支 CLI 叫起來，並把代好的提示**填進「輸入字」面板**等你看過再按「送出」。這個節點跑過的話還會接續它那段對話 |
+| 「開終端機並啟動 Claude／Codex／Antigravity／Muse／OpenCode」 | 同上，再把那支 CLI 叫起來，並把代好的提示**填進「輸入字」面板**等你看過再按「送出」。這個節點跑過的話還會接續它那段對話 |
 | 「複製提示」 | 把代好的提示放進剪貼簿 |
 
 代好的提示：`{{params.<名稱>}}` 用**這份工作流最近一次執行**的參數代進去，代不出來的原樣留著；節點有角色時前面會加上角色的前置指示。工作目錄代不出來時會先跳一個「工作目錄」對話框問一次，按「取消」就什麼都不開。

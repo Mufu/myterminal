@@ -66,6 +66,7 @@ describe('usageMode', () => {
   const auth: CliAuthStatus = {
     claude: { loggedIn: true, mode: 'subscription', label: 'Max 訂閱' },
     codex: { loggedIn: true, mode: 'api', label: 'API 金鑰' },
+    agy: { loggedIn: true, mode: 'subscription', label: 'Google 帳號' },
     muse: { loggedIn: true, mode: 'subscription', label: 'Meta 帳號' },
     opencode: { loggedIn: true, mode: 'api', label: 'API 金鑰' },
   };
@@ -73,6 +74,7 @@ describe('usageMode', () => {
   it('節點看自己那一支 CLI，執行總額看 claude', () => {
     expect(usageMode(auth, 'claude')).toBe('subscription');
     expect(usageMode(auth, 'codex')).toBe('api');
+    expect(usageMode(auth, 'agy')).toBe('subscription');
     expect(usageMode(auth, 'muse')).toBe('subscription');
     expect(usageMode(auth, 'opencode')).toBe('api');
     expect(usageMode(auth)).toBe('subscription');

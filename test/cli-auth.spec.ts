@@ -4,6 +4,7 @@ import {
   OPENCODE_FREE_MODEL,
   OPENCODE_FREE_PROVIDER,
   loginProfile,
+  parseAgyAuth,
   parseClaudeAuth,
   parseCodexAuth,
   parseMuseAuth,
@@ -191,14 +192,53 @@ describe('parseOpencodeAuth', () => {
   });
 });
 
+describe('parseAgyAuth', () => {
+  it('usage --json 回傳 SUCCESS 算成 Google 帳號訂閱', () => {
+    const json = JSON.stringify({
+      conversation_id: '',
+      status: 'SUCCESS',
+      response: 'Gemini Models\tWeekly Limit Remaining\t98%',
+      command: { name: 'usage', data: { groups: [] } },
+    });
+    expect(parseAgyAuth(json)).toEqual({
+      loggedIn: true,
+      mode: 'subscription',
+      plan: 'Google',
+      label: 'Google 帳號',
+    });
+  });
+
+  it('回傳 ERROR 或未登入文字時算未登入', () => {
+    expect(parseAgyAuth('{"status":"ERROR","error":"not logged in"}')).toMatchObject({
+      loggedIn: false,
+      label: '未登入',
+    });
+    expect(parseAgyAuth('Please sign in to continue')).toMatchObject({
+      loggedIn: false,
+      label: '未登入',
+    });
+  });
+
+  it('空字串或看不懂的輸出是無法判斷', () => {
+    expect(parseAgyAuth('')).toMatchObject({ label: '無法判斷' });
+    expect(parseAgyAuth('???')).toMatchObject({ label: '無法判斷' });
+    expect(parseAgyAuth('[]')).toMatchObject({ label: '無法判斷' });
+  });
+});
+
 describe('loginProfile', () => {
-  it('三支有登入流程的 CLI 各自開一個互動式工作階段', () => {
+  it('四支有登入流程的 CLI 各自開一個互動式工作階段', () => {
     expect(loginProfile('claude')).toMatchObject({
       type: 'claude',
       baseShell: 'powershell',
       startupCommand: 'claude auth login; exit $LASTEXITCODE',
     });
     expect(loginProfile('codex')).toMatchObject({ startupCommand: 'codex login; exit $LASTEXITCODE' });
+    expect(loginProfile('agy')).toMatchObject({
+      type: 'agy',
+      baseShell: 'powershell',
+      startupCommand: 'agy; exit $LASTEXITCODE',
+    });
     // Muse 在 Windows 上有原生安裝，登入不必進 WSL。
     expect(loginProfile('muse')).toMatchObject({
       baseShell: 'powershell',

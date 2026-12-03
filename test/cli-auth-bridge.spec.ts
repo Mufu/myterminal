@@ -3,7 +3,10 @@ import { cliAuthBridge } from '../src/main/cli-auth-bridge';
 import type { CliAuthBridge } from '../src/main/cli-auth-bridge';
 import { probeCliAuth } from '../src/main/cli-auth-probe';
 import { CliAuthStore } from '../src/main/cli-auth-store';
+import { CLI_IDS } from '../src/shared/cli-auth';
 import { FakeProcessSpawner } from './fakes/fake-process';
+
+const CLI_COUNT = CLI_IDS.length;
 
 let spawner: FakeProcessSpawner;
 let bridge: CliAuthBridge;
@@ -39,7 +42,7 @@ describe('cliAuthBridge', () => {
     const second = bridge.refresh();
 
     expect(first).toBe(second);
-    expect(spawner.spawned).toHaveLength(4);
+    expect(spawner.spawned).toHaveLength(CLI_COUNT);
 
     settle();
     expect((await first).claude.label).toBe('Max 訂閱');
@@ -52,8 +55,8 @@ describe('cliAuthBridge', () => {
 
     const second = bridge.refresh();
     expect(second).not.toBe(first);
-    expect(spawner.spawned).toHaveLength(8);
-    settle(4);
+    expect(spawner.spawned).toHaveLength(CLI_COUNT * 2);
+    settle(CLI_COUNT);
     await second;
   });
 
@@ -73,7 +76,7 @@ describe('cliAuthBridge', () => {
     await run;
 
     expect(await bridge.status()).toBe(await run);
-    expect(spawner.spawned).toHaveLength(4);
+    expect(spawner.spawned).toHaveLength(CLI_COUNT);
   });
 
   it('latest() 讓金額標示同步問得到結果，探完之前是 null', async () => {

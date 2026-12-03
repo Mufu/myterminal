@@ -15,11 +15,12 @@ describe('profileMeta', () => {
     expect(profileMeta({ type: 'wsl', name: 'a' })).toBe('');
   });
 
-  it('Claude / Codex 顯示啟動指令，省略時是預設值', () => {
+  it('Claude / Codex / Antigravity 顯示啟動指令，省略時是預設值', () => {
     expect(
       profileMeta({ type: 'claude', name: 'a', baseShell: 'powershell', startupCommand: 'claude -c' }),
     ).toBe('claude -c');
     expect(profileMeta({ type: 'codex', name: 'a', baseShell: 'powershell' })).toBe('codex');
+    expect(profileMeta({ type: 'agy', name: 'a', baseShell: 'powershell' })).toBe('agy');
   });
 
   it('自訂命令顯示執行檔', () => {
@@ -62,6 +63,7 @@ describe('sessionTag', () => {
   it('agent 任務要看得出是哪個 CLI', () => {
     expect(sessionTag(info({ type: 'agent', agentKind: 'claude' }))).toBe('Claude 任務');
     expect(sessionTag(info({ type: 'agent', agentKind: 'codex' }))).toBe('Codex 任務');
+    expect(sessionTag(info({ type: 'agent', agentKind: 'agy' }))).toBe('Antigravity 任務');
     expect(sessionTag(info({ type: 'agent', agentKind: 'muse' }))).toBe('Muse 任務');
     expect(sessionTag(info({ type: 'agent', agentKind: 'opencode' }))).toBe('OpenCode 任務');
   });

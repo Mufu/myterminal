@@ -97,6 +97,7 @@ export class ShellFactory {
 
       case 'claude':
       case 'codex':
+      case 'agy':
       case 'muse':
       case 'opencode': {
         const injection = this.secrets(profile.type, profile.baseShell);

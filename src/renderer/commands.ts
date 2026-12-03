@@ -145,13 +145,15 @@ export class ConnectFromProfileCommand implements ICommand {
   }
 }
 
-/** 在真的終端機裡接續同一段對話的指令。四支 CLI 都有自己的形式。*/
+/** 在真的終端機裡接續同一段對話的指令。五支 CLI 都有自己的形式。*/
 export function resumeCommand(kind: AgentKind, sessionId: string): string {
   switch (kind) {
     case 'claude':
       return `claude --resume ${sessionId}`;
     case 'codex':
       return `codex resume ${sessionId}`;
+    case 'agy':
+      return `agy --resume ${sessionId}`;
     case 'muse':
       return `muse resume ${sessionId}`;
     // opencode 沒有 resume 子命令，TUI 是用 --session 開回同一段對話。
@@ -164,6 +166,7 @@ export function resumeCommand(kind: AgentKind, sessionId: string): string {
 const BYPASS_FLAGS: Record<AgentKind, string> = {
   claude: '--dangerously-skip-permissions',
   codex: '--sandbox danger-full-access',
+  agy: '--dangerously-skip-permissions',
   muse: '--approval-mode never',
   opencode: '--auto',
 };

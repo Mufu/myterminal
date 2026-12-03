@@ -93,7 +93,7 @@ describe('Agent 任務', () => {
     expect(validateProfile({ ...task, prompt: '只回覆 OK' })).toEqual([]);
   });
 
-  it('四支 CLI 都可以當執行者', () => {
+  it('五支 CLI 都可以當執行者', () => {
     for (const kind of CLI_TYPES) {
       expect(validateProfile({ ...task, kind, prompt: '只回覆 OK' })).toEqual([]);
     }
@@ -126,7 +126,12 @@ describe('Agent 任務', () => {
   });
 });
 
-describe('Muse / OpenCode', () => {
+describe('Antigravity / Muse / OpenCode', () => {
+  it('Antigravity 兩種基礎 shell 都可以', () => {
+    expect(validateProfile({ type: 'agy', baseShell: 'powershell' })).toEqual([]);
+    expect(validateProfile({ type: 'agy', baseShell: 'wsl' })).toEqual([]);
+  });
+
   it('Muse 兩種基礎 shell 都可以 (Windows 上有原生安裝)', () => {
     expect(validateProfile({ type: 'muse', baseShell: 'powershell' })).toEqual([]);
     expect(validateProfile({ type: 'muse', baseShell: 'wsl' })).toEqual([]);

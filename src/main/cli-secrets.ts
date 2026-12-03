@@ -20,6 +20,7 @@ const PROVIDER_ENV: Partial<Record<ApiProvider, string>> = {
 
 /** Windows 的環境變數不會自動進 WSL，要列在 WSLENV 裡才會被帶過去。*/
 export const MUSE_WSLENV = 'META_API_KEY/u';
+export const AGY_WSLENV = 'GEMINI_API_KEY/u';
 
 /**
  * 一支 CLI 的工作階段要帶什麼環境變數進去。
@@ -43,6 +44,13 @@ export function cliInjection(
       // codex 0.142 直接讀 OPENAI_API_KEY，但 ~/.codex/auth.json 裡的 ChatGPT
       // 登入優先；要用金鑰的人得先 codex logout (README 有寫)。
       return { env: secret ? { OPENAI_API_KEY: secret } : {} };
+
+    case 'agy': {
+      if (!secret) return { env: {} };
+      const env: Record<string, string> = { GEMINI_API_KEY: secret };
+      if (baseShell === 'wsl') env.WSLENV = AGY_WSLENV;
+      return { env };
+    }
 
     case 'muse': {
       if (!secret) return { env: {} };

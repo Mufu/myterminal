@@ -69,7 +69,7 @@ type WorkflowEdge = {
 
 | 欄位 | 說明 |
 | --- | --- |
-| `kind` | 四支 CLI 之一，走的是 Agent 任務那條既有的 `IAgentRunner`（見下面的表） |
+| `kind` | 五支 CLI 之一，走的是 Agent 任務那條既有的 `IAgentRunner`（見下面的表） |
 | `prompt` | 樣板，見下面的「樣板」 |
 | `cwd` | 支援樣板。有根目錄的工作流可留空以繼承根目錄，或填相對子目錄。執行節點時會檢查目錄存在及所在位置 |
 | `permission` | `readonly` / `edit` / `full`（見下表）。省略就是 `readonly` |
@@ -78,13 +78,14 @@ type WorkflowEdge = {
 | `maxAttempts` | 這個節點最多跑幾次（迴圈用），預設 3。超過就把整個執行標成失敗並收尾 |
 | `timeoutSec` | 單一次執行的上限，預設 600。超過就取消 CLI，這個節點算失敗 |
 
-`kind` 可以是四支 CLI 的任何一支。`permission` 三檔在各家的對應
+`kind` 可以是五支 CLI 的任何一支。`permission` 三檔在各家的對應
 （[`agent-runner.ts`](../src/main/agent-runner.ts)）：
 
 | `kind` | `readonly` | `edit` | `full` |
 | --- | --- | --- | --- |
 | `claude` | `--permission-mode plan` | `--permission-mode acceptEdits` | `--permission-mode bypassPermissions` |
 | `codex` | `--sandbox read-only` | `--sandbox workspace-write` | `--sandbox danger-full-access` |
+| `agy` | `--mode plan` | `--mode accept-edits` | `--dangerously-skip-permissions` |
 | `muse` | `--approval-mode untrusted --disable-write` | `--approval-mode never` | `--approval-mode never` |
 | `opencode` | `--agent plan`（內建的唯讀 agent） | 不帶 `--agent`（預設 `build`） | `--auto` |
 
@@ -97,6 +98,7 @@ muse 只有「擋掉」與「全部放行」兩檔，所以 `edit` 與 `full` �
 | --- | --- | --- |
 | `claude` | `--resume <id>` | `claude --resume <id>` |
 | `codex` | `exec resume <id>` | `codex resume <id>` |
+| `agy` | `--resume <id>` | `agy --resume <id>` |
 | `muse` | `--session-id <uuid>` | `muse resume <uuid>` |
 | `opencode` | `--session <id>` | `opencode --session <id>` |
 
@@ -105,6 +107,7 @@ muse 只有「擋掉」與「全部放行」兩檔，所以 `edit` 與 `full` �
 本來就是 `full` 跑出來的，接手開的互動式 CLI 也補上同一個旗標
 （`claude --resume <id> --dangerously-skip-permissions`、
 `codex resume <id> --sandbox danger-full-access`、
+`agy --resume <id> --dangerously-skip-permissions`、
 `muse resume <id> --approval-mode never`、`opencode --session <id> --auto`）——
 不然接過去第一件事（例如「把測試跑完」）又被權限擋住。
 唯讀與可修改檔案不補旗標，用 CLI 自己的互動式預設；

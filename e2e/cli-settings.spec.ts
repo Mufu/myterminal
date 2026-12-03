@@ -100,8 +100,8 @@ test('OpenCode 提供免費模型與自訂供應商，Muse 使用 PowerShell', a
   await expect(window.locator('#cli-opencode-provider')).toHaveValue('opencode');
   await expect(window.locator('#cli-opencode-mode-login')).toHaveCount(0);
   await expect(window.locator('#cli-opencode-login')).toHaveCount(0);
-  // 另外三支有。
-  for (const id of ['claude', 'codex', 'muse']) {
+  // 另外四支有。
+  for (const id of ['claude', 'codex', 'agy', 'muse']) {
     await expect(window.locator(`#cli-${id}-mode-login`)).toHaveCount(1);
     await expect(window.locator(`#cli-${id}-login`)).toHaveCount(1);
   }

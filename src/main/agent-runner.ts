@@ -153,6 +153,12 @@ const SUMMARY_KEYS = [
   'url',
   'path',
   'description',
+  // agy 的工具參數是 PascalCase (例如 read_file 的 Path、run_command 的 CommandLine)。
+  'Path',
+  'CommandLine',
+  'TargetFile',
+  'DirectoryPath',
+  'Query',
 ];
 
 function toolSummary(input: unknown): string {
@@ -427,6 +433,109 @@ export function opencodeEvents(): EventMapper {
 }
 
 /**
+ * agy 的 result.usage (實測見 test/fixtures/agy-stream-json-tools.jsonl)：
+ * {"input_tokens":14146,"output_tokens":148,"thinking_tokens":92,"cache_read_tokens":14637,"total_tokens":14294}
+ * total_tokens 已經是 input + output，直接採用 (缺漏時才加總)。
+ */
+function agyTokens(raw: unknown): TokenUsage | undefined {
+  const usage = obj(raw);
+  if (!usage) return undefined;
+  const input = num(usage.input_tokens);
+  const output = num(usage.output_tokens);
+  const total = num(usage.total_tokens) ?? (input ?? 0) + (output ?? 0);
+  return total > 0 ? { input, output, total } : undefined;
+}
+
+/**
+ * agy --output-format stream-json 的事件。
+ *
+ * agent_response 會分成多個 text_delta 串流片段送來，而 AgentRunPty 每收到一個
+ * text 事件就會換行，所以這裡依 step_index 先把同一步的 text_delta 接起來，
+ * 等該步 state === 'DONE' (或換步 / 結束) 再整段發出。
+ * tool 步驟會在 ACTIVE 與 DONE 各送一次，同一個 step_index 只報一次。
+ */
+export function agyEvents(): EventMapper {
+  let textStep: number | undefined;
+  let textBuf = '';
+  const emittedTools = new Set<number>();
+
+  const flushText = (events: AgentEvent[]): void => {
+    const text = textBuf.trim();
+    if (text) events.push({ type: 'text', text });
+    textBuf = '';
+    textStep = undefined;
+  };
+
+  return (line) => {
+    const events: AgentEvent[] = [];
+
+    switch (line.event) {
+      case 'init': {
+        const sessionId = str(line.conversation_id);
+        if (sessionId) events.push({ type: 'init', sessionId });
+        break;
+      }
+
+      case 'step_update': {
+        const update = obj(line.step_update);
+        if (!update) break;
+        const stepType = str(update.step_type);
+        const stepIndex = num(update.step_index);
+        const state = str(update.state);
+
+        if (stepType === 'agent_response') {
+          if (stepIndex !== undefined && textStep !== undefined && stepIndex !== textStep) {
+            flushText(events);
+          }
+          const delta = str(update.text_delta);
+          if (delta) {
+            textStep = stepIndex;
+            textBuf += delta;
+          }
+          if (state === 'DONE') flushText(events);
+          break;
+        }
+
+        if (stepType === 'tool') {
+          flushText(events);
+          if (stepIndex !== undefined && emittedTools.has(stepIndex)) break;
+          if (stepIndex !== undefined) emittedTools.add(stepIndex);
+          const info = obj(update.tool_info);
+          events.push({
+            type: 'tool',
+            name: str(update.tool_name) ?? str(info?.name) ?? 'tool',
+            summary: toolSummary(info?.parameters),
+          });
+        }
+        break;
+      }
+
+      case 'result': {
+        flushText(events);
+        const result = obj(line.result);
+        if (!result) break;
+        const ok = str(result.status) === 'SUCCESS';
+        const response = str(result.response)?.trim() ?? '';
+        const error = str(result.error)?.trim();
+        const durationSec = num(result.duration_seconds);
+        events.push({
+          type: 'result',
+          ok,
+          text: ok ? response : (error || response),
+          sessionId: str(result.conversation_id) || undefined,
+          durationMs: durationSec !== undefined ? Math.round(durationSec * 1000) : undefined,
+          tokens: agyTokens(result.usage),
+          exitCode: 0, // JsonlRun 會用真正的 exit code 覆寫。
+        });
+        break;
+      }
+    }
+
+    return events;
+  };
+}
+
+/**
  * 權限對應到 claude 的 --permission-mode。
  * acceptEdits 改得了檔案，卻會擋掉 Bash 指令 —— 實測 `claude -p
  * --permission-mode acceptEdits` 下 `git --version` 進了 permission_denials ——
@@ -582,6 +691,37 @@ export class OpenCodeRunner implements IAgentRunner {
   }
 }
 
+/**
+ * AgyRunner — Antigravity CLI (`agy`) 的無介面執行。
+ * agy 是原生 .exe (跟 claude 一樣，不必繞 cmd.exe /c)，所以提示透過
+ * `-p=<prompt>` 直接走 CreateProcessW argv 傳入，不會被 shell 引號吃掉。
+ * 實測注意：--mode plan 需要 slash command 展開才能生效，所以不加 --disable-slash-commands。
+ * 沒有 --append-system-prompt，角色前置指示與 codex / muse / opencode 一樣接在提示前面。
+ */
+export class AgyRunner implements IAgentRunner {
+  constructor(
+    private readonly spawner: IProcessSpawner = new NodeProcessSpawner(),
+    private readonly secrets: CliSecrets = NO_SECRETS,
+  ) {}
+
+  start(task: AgentTask): IAgentRun {
+    const { env } = this.secrets('agy', 'powershell');
+    const args = ['--output-format', 'stream-json'];
+    if (task.permission === 'readonly') args.push('--mode', 'plan');
+    else if (task.permission === 'edit') args.push('--mode', 'accept-edits');
+    else args.push('--dangerously-skip-permissions');
+    if (env.GEMINI_API_KEY) args.push('--settings', '{"modelProvider":"gemini"}');
+    if (task.resumeId) args.push('--resume', task.resumeId);
+    args.push(`-p=${withSystemPrompt(task)}`);
+
+    return new JsonlRun(
+      this.spawner,
+      { file: 'agy', args, cwd: task.cwd, env },
+      agyEvents(),
+    );
+  }
+}
+
 /** 沒有 --append-system-prompt 的 CLI：角色的前置指示只能接在提示前面。*/
 function withSystemPrompt(task: AgentTask): string {
   return task.systemPrompt ? `${task.systemPrompt}\n\n${task.prompt}` : task.prompt;
@@ -602,6 +742,8 @@ export function agentRunners(
         return new ClaudeCodeRunner(spawner, secrets);
       case 'codex':
         return new CodexRunner(spawner, secrets);
+      case 'agy':
+        return new AgyRunner(spawner, secrets);
       case 'muse':
         return new MuseRunner(spawner, secrets);
       case 'opencode':

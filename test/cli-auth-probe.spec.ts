@@ -31,15 +31,16 @@ const ok = (child: FakeChildProcess, stdout: string): void => {
   child.emitExit(0);
 };
 
-/** 四支都成功回話的基本盤；測試只覆寫自己在意的那一支。*/
+/** 五支都成功回話的基本盤；測試只覆寫自己在意的那一支。*/
 const DEFAULTS: Record<CliId, (child: FakeChildProcess) => void> = {
   claude: (c) => ok(c, '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"max"}'),
   codex: (c) => ok(c, 'Logged in using ChatGPT\n'),
+  agy: (c) => ok(c, '{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[]}}}'),
   muse: (c) => ok(c, 'Muse Code 1.3.0 (1.3.0-R3057.1)\n'),
   opencode: (c) => ok(c, '0 credentials\n'),
 };
 
-const IDS: CliId[] = ['claude', 'codex', 'muse', 'opencode'];
+const IDS: CliId[] = ['claude', 'codex', 'agy', 'muse', 'opencode'];
 
 /**
  * 跑一次探測：四個行程都是同步 spawn 出來的，所以可以馬上餵資料。
@@ -54,29 +55,32 @@ function probe(
 }
 
 describe('probeCliAuth 組出來的命令', () => {
-  it('claude 直接跑，codex / muse / opencode 是 .cmd shim 要經過 cmd.exe', () => {
+  it('claude / agy 直接跑，codex / muse / opencode 是 .cmd shim 要經過 cmd.exe', () => {
     void start();
     expect(spawner.spawned.map((child) => child.spec.file)).toEqual([
       'claude',
       'cmd.exe',
+      'agy',
       'cmd.exe',
       'cmd.exe',
     ]);
     expect(spawner.spawned[0].spec.args).toEqual(['auth', 'status']);
     expect(spawner.spawned[1].spec.args).toEqual(['/c', 'codex', 'login', 'status']);
+    expect(spawner.spawned[2].spec.args).toEqual(['usage', '--json']);
     // Muse 沒有看登入狀態的指令，--version 只是確認裝了沒有。
-    expect(spawner.spawned[2].spec.args).toEqual(['/c', 'muse', '--version']);
-    expect(spawner.spawned[3].spec.args).toEqual(['/c', 'opencode', 'auth', 'list']);
+    expect(spawner.spawned[3].spec.args).toEqual(['/c', 'muse', '--version']);
+    expect(spawner.spawned[4].spec.args).toEqual(['/c', 'opencode', 'auth', 'list']);
   });
 });
 
 describe('probeCliAuth', () => {
-  it('四支都登入時各自回報登入方式', async () => {
+  it('五支都登入時各自回報登入方式', async () => {
     museFile = JSON.stringify({ providers: { meta: { access_token: 'x' } } });
     const status = await probe({ opencode: (c) => ok(c, '2 credentials\n') });
 
     expect(status.claude).toMatchObject({ mode: 'subscription', label: 'Max 訂閱' });
     expect(status.codex).toMatchObject({ mode: 'subscription', label: 'ChatGPT 訂閱' });
+    expect(status.agy).toMatchObject({ mode: 'subscription', label: 'Google 帳號' });
     expect(status.muse).toMatchObject({ mode: 'subscription', label: 'Meta 帳號' });
     expect(status.opencode).toMatchObject({ mode: 'api', label: 'API 金鑰' });
   });

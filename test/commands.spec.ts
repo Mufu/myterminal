@@ -381,7 +381,7 @@ describe('TakeOverCommand', () => {
   });
 
   /** 完全放行跑出來的任務，接手之後也要跑得動指令。*/
-  it('四支 CLI 完全放行時啟動指令帶著跳過權限的旗標', () => {
+  it('五支 CLI 完全放行時啟動指令帶著跳過權限的旗標', () => {
     const startup = (over: Partial<SessionInfo>): unknown => {
       const connect = vi.fn();
       new TakeOverCommand(connect, finished(over)).execute();
@@ -394,6 +394,9 @@ describe('TakeOverCommand', () => {
     );
     expect(startup({ agentKind: 'codex', agentSessionId: 'x', permission: 'full' })).toBe(
       'codex resume x --sandbox danger-full-access',
+    );
+    expect(startup({ agentKind: 'agy', agentSessionId: 'x', permission: 'full' })).toBe(
+      'agy --resume x --dangerously-skip-permissions',
     );
     expect(startup({ agentKind: 'muse', agentSessionId: 'x', permission: 'full' })).toBe(
       'muse resume x --approval-mode never',
@@ -411,7 +414,7 @@ describe('TakeOverCommand', () => {
         .startupCommand;
     };
 
-    for (const kind of ['claude', 'codex', 'muse', 'opencode'] as const) {
+    for (const kind of ['claude', 'codex', 'agy', 'muse', 'opencode'] as const) {
       const base = resumeCommand(kind, 'x');
       expect(startup({ agentKind: kind, agentSessionId: 'x', permission: 'readonly' })).toBe(base);
       expect(startup({ agentKind: kind, agentSessionId: 'x', permission: 'edit' })).toBe(base);
@@ -419,9 +422,10 @@ describe('TakeOverCommand', () => {
     }
   });
 
-  it('resumeCommand 四支 CLI 的形式', () => {
+  it('resumeCommand 五支 CLI 的形式', () => {
     expect(resumeCommand('claude', 'x')).toBe('claude --resume x');
     expect(resumeCommand('codex', 'x')).toBe('codex resume x');
+    expect(resumeCommand('agy', 'x')).toBe('agy --resume x');
     expect(resumeCommand('muse', 'x')).toBe('muse resume x');
     // opencode 沒有 resume 子命令，TUI 是用 --session 開回同一段對話。
     expect(resumeCommand('opencode', 'x')).toBe('opencode --session x');
@@ -502,18 +506,22 @@ describe('畫布上的手動操作', () => {
     );
   });
 
-  it('cliStartupCommand 四支 CLI 的完全放行旗標，接續時接在後面', () => {
+  it('cliStartupCommand 五支 CLI 的完全放行旗標，接續時接在後面', () => {
     // 唯讀 / 可修改檔案不指定，讓「CLI 設定」算出來的那一條生效。
     expect(cliStartupCommand('claude', 'readonly')).toBeUndefined();
     expect(cliStartupCommand('claude', 'edit', 'x')).toBe('claude --resume x');
 
     expect(cliStartupCommand('claude', 'full')).toBe('claude --dangerously-skip-permissions');
     expect(cliStartupCommand('codex', 'full')).toBe('codex --sandbox danger-full-access');
+    expect(cliStartupCommand('agy', 'full')).toBe('agy --dangerously-skip-permissions');
     expect(cliStartupCommand('muse', 'full')).toBe('muse --approval-mode never');
     expect(cliStartupCommand('opencode', 'full')).toBe('opencode --auto');
 
     expect(cliStartupCommand('claude', 'full', 'x')).toBe(
       'claude --resume x --dangerously-skip-permissions',
+    );
+    expect(cliStartupCommand('agy', 'full', 'x')).toBe(
+      'agy --resume x --dangerously-skip-permissions',
     );
   });
 
@@ -765,6 +773,7 @@ describe('CLI 設定', () => {
   const CLI_STATUS: CliAuthStatus = {
     claude: { loggedIn: true, mode: 'subscription', plan: 'max', label: 'Max 訂閱' },
     codex: { loggedIn: false, mode: 'unknown', label: '未登入' },
+    agy: { loggedIn: true, mode: 'subscription', plan: 'Google', label: 'Google 帳號' },
     muse: { loggedIn: false, mode: 'unknown', label: '找不到指令' },
     opencode: { loggedIn: false, mode: 'unknown', label: '未登入' },
   };

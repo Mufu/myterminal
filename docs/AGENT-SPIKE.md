@@ -451,3 +451,29 @@ opencode `--auto`；互動式那一面（畫布上的「開終端機並啟動 <C
 整份會被忽略（claude 印 `Ignoring 1 permissions.allow entry ... this
 workspace has not been trusted`），照樣被擋。這條路要先用互動式 claude
 在那個目錄開過一次、按過信任才算數。
+
+## 2026-12-03 更新：加入 Antigravity CLI (`agy`)
+
+`AgentKind` 與 `CliSessionType` 擴充為五支：`claude` | `codex` | `agy` | `muse` | `opencode`。
+本機實測環境為 `C:\Users\robert_ma\AppData\Local\agy\bin\agy.exe`（原生 `.exe`，
+跟 `claude` 一樣直接 `spawn('agy', ...)`，不需繞 `cmd.exe /c`）。
+
+### 命令與實測發現
+
+| 情境 | 命令 |
+| --- | --- |
+| 唯讀 (`readonly`) | `agy --output-format stream-json --mode plan -p=<prompt>` |
+| 可修改檔案 (`edit`) | `agy --output-format stream-json --mode accept-edits -p=<prompt>` |
+| 完全放行 (`full`) | `agy --output-format stream-json --dangerously-skip-permissions -p=<prompt>` |
+| API 金鑰模式 | 注入 `GEMINI_API_KEY` 並補上 `--settings '{"modelProvider":"gemini"}'` |
+| 接續 | 同上再加 `--resume <conversation_id>` |
+| 人接手（互動式） | `agy --resume <conversation_id>`（`full` 補 `--dangerously-skip-permissions`） |
+| 登入狀態探測 | `agy usage --json`（實測約 2.9 秒回傳 `status: "SUCCESS"` JSON） |
+
+實測到的幾個關鍵坑：
+
+- **`-p` 是帶值參數**：不像 `claude -p` 是布林開關，`agy -p` 會把下一個參數吃成提示，必須以 `-p=<prompt>` 傳入（直接走原生 `.exe` argv，不會撞到 `cmd.exe` 引號問題）。
+- **不要在 `--mode plan` 加上 `--disable-slash-commands`**：實測會印 `warning: --mode plan has no effect while slash command expansion is disabled.` 導致 plan 模式失效；不加時 `init.expanded_commands` 會出現 `{"name":"plan","type":"system"}`。
+- **`text_delta` 串流切得很細**：`step_update`（`step_type: "agent_response"`）會分多筆送出 `text_delta`，因此 `agyEvents()` 依 `step_index` 緩衝直到 `state === 'DONE'` 才整段發出 `text` 事件，避免 `AgentRunPty` 把每個字元碎片拆成多行。
+- **`tool` 事件會在 `ACTIVE` 與 `DONE` 各送一次**：同一個 `step_index` 只轉發一次 `tool` 事件；參數鍵為 PascalCase（例如 `Path`、`CommandLine`），已補入 `SUMMARY_KEYS`。
+- **回報 token 數不回報金額**：`result.usage` 提供 `input_tokens` / `output_tokens` / `total_tokens`（樣本留在 [`test/fixtures/agy-stream-json.jsonl`](../test/fixtures/agy-stream-json.jsonl) 與 [`test/fixtures/agy-stream-json-tools.jsonl`](../test/fixtures/agy-stream-json-tools.jsonl)）。

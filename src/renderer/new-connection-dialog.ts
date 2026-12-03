@@ -23,6 +23,7 @@ const GROUP_FOR: Record<NewConnectionType, string | null> = {
   ssh: 'ssh',
   claude: 'agent',
   codex: 'agent',
+  agy: 'agent',
   muse: 'agent',
   opencode: 'agent',
   custom: 'custom',
@@ -189,6 +190,7 @@ export class NewConnectionDialog implements DialogPort {
 
       case 'claude':
       case 'codex':
+      case 'agy':
       case 'muse':
       case 'opencode':
         return {

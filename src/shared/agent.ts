@@ -1,14 +1,14 @@
 /**
- * Agent 任務 (spike)：把四支 CLI 的無介面模式當成一次性的工作來跑。
+ * Agent 任務 (spike)：把五支 CLI 的無介面模式當成一次性的工作來跑。
  * 純資料 + 事件型別，main 與 renderer 共用。
  */
 
-export type AgentKind = 'claude' | 'codex' | 'muse' | 'opencode';
+export type AgentKind = 'claude' | 'codex' | 'agy' | 'muse' | 'opencode';
 
 /**
  * 給 CLI 多少權限。三檔，各家 CLI 的對應在 main/agent-runner.ts：
  *   - readonly：最嚴格但仍會回答的模式 (claude plan / codex read-only /
- *     muse untrusted + --disable-write / opencode 的 plan agent)。
+ *     agy plan / muse untrusted + --disable-write / opencode 的 plan agent)。
  *   - edit：可以改檔案，但 claude 的 acceptEdits 仍會擋掉 Bash 指令 ——
  *     要跑測試的節點得用 full。
  *   - full：完全放行，任何指令都會直接執行。

@@ -4,7 +4,7 @@
 
 | 程式 | 用途 | 開發啟動 |
 | --- | --- | --- |
-| myterminal | 管理 PowerShell、SSH、Claude、Codex、Muse 和 OpenCode 工作階段 | `npm run dev` |
+| myterminal | 管理 PowerShell、SSH、Claude、Codex、Antigravity、Muse 和 OpenCode 工作階段 | `npm run dev` |
 | myterminal 工作流 | 編輯畫布、執行工作流、查看節點輸出及接手 | `npm run dev:workflow` |
 
 工作流程式第一次啟動時，會從 `%APPDATA%\myterminal` 複製既有工作流、執行紀錄、接續資料及 CLI 和角色設定。後續使用各自的資料目錄，工作流存放在 `%APPDATA%\myterminal-workflow`。
@@ -39,7 +39,7 @@
 
 | 按鈕 | 行為 |
 | --- | --- |
-| 開啟終端 | 直接選 PowerShell、Claude 或 Codex。「更多」可開 Muse、OpenCode、SSH、Agent 任務和自訂命令 |
+| 開啟終端 | 直接選 PowerShell、Claude、Codex 或 Antigravity。「更多」可開 Muse、OpenCode、SSH、Agent 任務和自訂命令 |
 | 進階連接 | 設定工作目錄、啟動指令，或儲存連線 |
 | 輸入字 | 開關終端機下方的多行輸入區（用來寫給 Claude / Codex 的長訊息）。「送出」把整段內容走**終端機的貼上路徑**送進去，再補一個 Enter：多行是一整段進去的，PowerShell 收到的是一段多行緩衝區（那個 Enter 一次把它們都執行），Claude / Codex 的 TUI 收到的是一段多行提示。還有：**Ctrl+Enter 送出**（單獨的 Enter 是換行）、**↑ ↓ 叫回送出過的內容**、**每個工作階段各自的草稿**、**「送出後保留」**，見下面的[輸入字面板](#輸入字面板) |
 | 複製文字 | 複製終端機中選取的文字 |
@@ -161,7 +161,7 @@
 
 ## Agent 任務（spike）
 
-「新連接」選 **Agent 任務**，填一段任務給 `claude`／`codex`／`muse`／`opencode`，
+「新連接」選 **Agent 任務**，填一段任務給 `claude`／`codex`／`agy`（Antigravity）／`muse`／`opencode`，
 它會用**無介面模式**跑一次，跑完就結束 —— 不是開一個可以打字的 CLI，
 而是「送出一個任務，看它做完」。畫面上它就是一個普通的工作階段：
 
@@ -176,11 +176,11 @@ AGENT_E2E_OK
 
 | 欄位 | 說明 |
 | --- | --- |
-| 執行者 | Claude／Codex／Muse／OpenCode |
-| 角色 | 按「選擇…」開角色選擇器：內建五個（產品經理／架構師／工程師／測試工程師／審查者）再加上[角色庫](#角色庫)裡的。選了就在任務前面加一段前置指示（只有 Claude 有 `--append-system-prompt`，其他三支是接在提示前面）。換角色時「權限」會跟著跳到那個角色的預設值。「清除」回到「無」 |
-| 任務 | 要它做什麼（多行沒問題：Claude／Codex／OpenCode 走 stdin，Muse 寫成暫存檔用 `--prompt-file` 讀，都不碰命令列引號） |
+| 執行者 | Claude／Codex／Antigravity／Muse／OpenCode |
+| 角色 | 按「選擇…」開角色選擇器：內建五個（產品經理／架構師／工程師／測試工程師／審查者）再加上[角色庫](#角色庫)裡的。選了就在任務前面加一段前置指示（只有 Claude 有 `--append-system-prompt`，其他四支是接在提示前面）。換角色時「權限」會跟著跳到那個角色的預設值。「清除」回到「無」 |
+| 任務 | 要它做什麼（多行沒問題：Claude／Codex／OpenCode 走 stdin，Antigravity 直接走原生 `.exe` argv `-p=<prompt>`，Muse 寫成暫存檔用 `--prompt-file` 讀，都不碰 cmd.exe 引號） |
 | 工作目錄 | 留空的話用家目錄 |
-| 權限 | 三檔，**預設「唯讀」**：<br>**唯讀** —— 每支 CLI 最嚴格但仍會回答的模式（會讀、會回答，但不能寫）：Claude 的 `plan`、Codex 的 `read-only` 沙箱、Muse 的 `--approval-mode untrusted --disable-write`、OpenCode 內建的唯讀 `plan` agent。<br>**可修改檔案** —— Claude 的 `acceptEdits`、Codex 的 `workspace-write`、Muse 的 `--approval-mode never`、OpenCode 的預設。**注意：Claude 這一檔改得了檔案卻會擋掉 Bash 指令**，所以跑不了測試。<br>**完全放行（會執行任何指令）** —— Claude 的 `bypassPermissions`、Codex 的 `danger-full-access`、Muse 的 `never`、OpenCode 的 `--auto`。要跑測試就是這一檔，代價是那一次執行什麼指令都擋不住；終端機的任務標頭會標 `[完全放行]`。細節見 [`docs/WORKFLOW.md`](docs/WORKFLOW.md) 的「為什麼需要 `full`」 |
+| 權限 | 三檔，**預設「唯讀」**：<br>**唯讀** —— 每支 CLI 最嚴格但仍會回答的模式（會讀、會回答，但不能寫）：Claude 的 `plan`、Codex 的 `read-only` 沙箱、Antigravity 的 `--mode plan`、Muse 的 `--approval-mode untrusted --disable-write`、OpenCode 內建的唯讀 `plan` agent。<br>**可修改檔案** —— Claude 的 `acceptEdits`、Codex 的 `workspace-write`、Antigravity 的 `--mode accept-edits`、Muse 的 `--approval-mode never`、OpenCode 的預設。**注意：Claude 這一檔改得了檔案卻會擋掉 Bash 指令**，所以跑不了測試。<br>**完全放行（會執行任何指令）** —— Claude 的 `bypassPermissions`、Codex 的 `danger-full-access`、Antigravity 的 `--dangerously-skip-permissions`、Muse 的 `never`、OpenCode 的 `--auto`。要跑測試就是這一檔，代價是那一次執行什麼指令都擋不住；終端機的任務標頭會標 `[完全放行]`。細節見 [`docs/WORKFLOW.md`](docs/WORKFLOW.md) 的「為什麼需要 `full`」 |
 
 注意事項：
 
@@ -203,7 +203,7 @@ AGENT_E2E_OK
   環境變數 `MYTERMINAL_OPENCODE_MODEL` 仍然可以覆蓋（它的優先度高於「CLI 設定」的型號）。
 - **接手**：任務跑起來之後，右側那一列滑過去會出現「接手」。
   按下去會開一個**真的互動式**工作階段（PowerShell 裡跑 `claude --resume <id>`、
-  `codex resume <id>`、`muse resume <uuid>` 或 `opencode --session <id>`），
+  `codex resume <id>`、`agy --resume <id>`、`muse resume <uuid>` 或 `opencode --session <id>`），
   接著同一段對話繼續問下去。
   **權限跟著那次任務走**：本來就是「完全放行」跑出來的，接手開的 CLI 也補上同一個旗標
   （`claude --resume <id> --dangerously-skip-permissions` 等），不然接過去第一件事又被權限擋住；
@@ -393,6 +393,7 @@ agent 節點可以指定**角色**（產品經理／架構師／工程師／測�
 | --- | --- | --- |
 | Claude | `claude auth login` | `ANTHROPIC_API_KEY` |
 | Codex | `codex login` | `OPENAI_API_KEY` |
+| Antigravity | `agy` | `GEMINI_API_KEY`（無介面會自動補 `--settings '{"modelProvider":"gemini"}'`） |
 | Muse | `muse login` | `META_API_KEY` |
 | OpenCode | 沒有 | 依供應商：`ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GOOGLE_GENERATIVE_AI_API_KEY` / `OPENROUTER_API_KEY`；選「OpenCode 免費模型」則不必金鑰 |
 
@@ -445,10 +446,11 @@ agent 節點可以指定**角色**（產品經理／架構師／工程師／測�
 | SSH (plink) | `plink.exe -ssh -no-antispoof -P <port> <user>@<host>`，見下面的「SSH 連線」 |
 | Claude | PowerShell 開起來後送出 `claude` |
 | Codex | 基礎 shell 開起來後送出 `codex` |
+| Antigravity | 基礎 shell 開起來後送出 `agy`（Google Antigravity CLI） |
 | Muse | 基礎 shell 開起來後送出 `muse`（Meta Muse Code） |
 | OpenCode | 基礎 shell 開起來後送出 `opencode`；「CLI 設定」裡填了型號就是 `opencode -m <供應商>/<型號>` |
 | 自訂命令 | 自行指定執行檔與參數（參數以空白分隔，雙引號裡的空白會保留，`\"` 是一個引號） |
-| Agent 任務 | 四支 CLI 的無介面模式跑一次（`claude -p`／`codex exec`／`muse exec`／`opencode run`），見上面的「Agent 任務」 |
+| Agent 任務 | 五支 CLI 的無介面模式跑一次（`claude -p`／`codex exec`／`agy -p`／`muse exec`／`opencode run`），見上面的「Agent 任務」 |
 
 這四支 CLI 的啟動指令都可以在對話框裡改（例如加參數）。改過之後 OpenCode 的型號設定
 就不再套用 —— 以你自己打的那一條為準。

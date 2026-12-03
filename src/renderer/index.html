@@ -144,9 +144,10 @@
         <footer id="cli-status" title="CLI 設定：登入或 API 金鑰">
           <span id="cli-claude" class="cli-chip"></span>
           <span id="cli-codex" class="cli-chip"></span>
+          <span id="cli-agy" class="cli-chip"></span>
           <span id="cli-muse" class="cli-chip"></span>
           <span id="cli-opencode" class="cli-chip"></span>
-          <button id="btn-cli-refresh" type="button" title="重新偵測四支 CLI 的登入狀態">
+          <button id="btn-cli-refresh" type="button" title="重新偵測五支 CLI 的登入狀態">
             重新偵測
           </button>
           <button id="btn-cli-settings" type="button" title="CLI 設定" aria-label="CLI 設定">
@@ -201,6 +202,7 @@
           <button type="button" data-launch="powershell">PowerShell</button>
           <button type="button" data-launch="claude">Claude</button>
           <button type="button" data-launch="codex">Codex</button>
+          <button type="button" data-launch="agy">Antigravity</button>
         </div>
         <details id="launch-more">
           <summary>更多</summary>
@@ -232,6 +234,7 @@
             <option value="ssh">SSH (plink)</option>
             <option value="claude">Claude</option>
             <option value="codex">Codex</option>
+            <option value="agy">Antigravity</option>
             <option value="muse">Muse</option>
             <option value="opencode">OpenCode</option>
             <option value="agent">Agent 任務</option>
@@ -271,6 +274,7 @@
             <select id="f-agent-kind">
               <option value="claude">Claude</option>
               <option value="codex">Codex</option>
+              <option value="agy">Antigravity</option>
               <option value="muse">Muse</option>
               <option value="opencode">OpenCode</option>
             </select>
@@ -349,7 +353,7 @@
       <form method="dialog" novalidate>
         <header class="cli-title">
           <h2>CLI 設定</h2>
-          <button id="cli-refresh" type="button" title="重新偵測四支 CLI 的登入狀態">
+          <button id="cli-refresh" type="button" title="重新偵測五支 CLI 的登入狀態">
             重新偵測
           </button>
         </header>
@@ -358,6 +362,7 @@
           <select id="cli-provider-picker">
             <option value="claude">Claude</option>
             <option value="codex">Codex</option>
+            <option value="agy">Antigravity</option>
             <option value="muse">Muse</option>
             <option value="opencode">OpenCode</option>
           </select>
@@ -414,6 +419,33 @@
             <button id="cli-codex-save" type="button" class="primary">儲存</button>
             <button id="cli-codex-login" type="button">登入</button>
             <button id="cli-codex-clear" type="button">清除金鑰</button>
+          </menu>
+        </section>
+
+        <section class="cli-row" data-cli="agy">
+          <header>
+            <h3>Antigravity</h3>
+            <span id="cli-agy-status" class="cli-row-status"></span>
+          </header>
+          <div class="cli-modes">
+            <label>
+              <input id="cli-agy-mode-login" type="radio" name="cli-agy-mode" value="login" />
+              登入
+            </label>
+            <label>
+              <input id="cli-agy-mode-apiKey" type="radio" name="cli-agy-mode" value="apiKey" />
+              API 金鑰
+            </label>
+          </div>
+          <label class="cli-key">
+            API 金鑰
+            <input id="cli-agy-key" type="password" autocomplete="off" />
+          </label>
+          <p id="cli-agy-key-hint" class="cli-hint">無介面任務會自動切換為 Gemini API 金鑰模式；互動模式需在 ~/.gemini/antigravity-cli/settings.json 設定 "modelProvider": "gemini"。</p>
+          <menu>
+            <button id="cli-agy-save" type="button" class="primary">儲存</button>
+            <button id="cli-agy-login" type="button">登入</button>
+            <button id="cli-agy-clear" type="button">清除金鑰</button>
           </menu>
         </section>
 

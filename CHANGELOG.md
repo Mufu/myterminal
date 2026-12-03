@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — 2026-12-03
+
+- 加入 **Antigravity CLI（`agy`）** 完整支援，涵蓋 Terminal 主程式與工作流程式：
+  - 互動式工作階段（開啟終端主列、進階連接、已儲存連線、PowerShell / WSL）。
+  - 「CLI 設定」與頁尾狀態晶片：支援 `agy usage --json` 登入狀態探測、Google 帳號登入流程，以及 `GEMINI_API_KEY` 金鑰注入（無介面任務自動帶 `--settings '{"modelProvider":"gemini"}'`）。
+  - 無介面 Agent 任務與工作流節點（`AgyRunner` + `agyEvents()`）：原生 `agy.exe` 執行 `stream-json`，三檔權限對應 `--mode plan` / `--mode accept-edits` / `--dangerously-skip-permissions`，支援工具摘要、token 統計、`--resume` 接續對話、接手與畫布「開終端機並啟動 Antigravity」。
+
+### 驗證
+
+- 40 個 Vitest 檔案、743 個單元測試通過（含本機實測擷取的 `agy` JSONL fixture）。
+- `npx tsc --noEmit`、`npm run build`、`npm run dist` 與 `npm run dist:workflow` 通過。
+
 ## 0.2.0 — 2026-10-01
 
 - 中央工作區支援最多四個終端機：一格滿版、兩格左右排列、三至四格採 2×2；可加入或移出格子，移出不會結束工作階段。

@@ -151,3 +151,26 @@ test('muse：Agent 任務跑得完，清單上可以接手', async () => {
 
   await app.close();
 });
+
+test('agy：Agent 任務跑得完，清單上可以接手', async () => {
+  test.skip(!process.env.MYTERMINAL_AGENT_E2E_AGY, '需要已登入的 Antigravity CLI (agy)');
+  test.setTimeout(300_000);
+
+  const app: ElectronApplication = await electron.launch({ args: ['.'], cwd: root });
+  const window = await app.firstWindow();
+  await window.waitForLoadState('domcontentloaded');
+
+  await startTask(window, 'agy');
+
+  await expect.poll(() => screenText(window), { timeout: 30_000 }).toContain('[agy] 任務：');
+  await expect.poll(() => screenText(window), { timeout: 180_000 }).toMatch(/^AGENT_E2E_OK\s*$/m);
+  await expect.poll(() => screenText(window), { timeout: 180_000 }).toContain('✔ 完成');
+
+  const row = window.locator('.session-item').first();
+  await expect(row).toContainText('Antigravity 任務');
+  await expect(row.locator('.session-takeover')).toHaveCount(1);
+  await row.hover();
+  await window.screenshot({ path: join(root, 'test-results', 'agent-agy.png') });
+
+  await app.close();
+});

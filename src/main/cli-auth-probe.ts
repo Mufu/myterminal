@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { CliAuth, CliAuthStatus, CliId } from '../shared/cli-auth';
 import {
   UNKNOWN_AUTH,
+  parseAgyAuth,
   parseClaudeAuth,
   parseCodexAuth,
   parseMuseAuth,
@@ -50,6 +51,8 @@ export function probeCliAuth(
     probe(spawner, { file: 'claude', args: ['auth', 'status'], cwd }, parseClaudeAuth),
     // codex / muse / opencode 都是 .cmd shim，一定要透過 cmd.exe /c (見 process-spawner.ts)。
     probe(spawner, { file: 'cmd.exe', args: ['/c', 'codex', 'login', 'status'], cwd }, parseCodexAuth),
+    // agy 是原生 .exe (跟 claude 一樣)，用 usage --json 確認登入與配額狀態。
+    probe(spawner, { file: 'agy', args: ['usage', '--json'], cwd }, parseAgyAuth),
     // Muse 沒有「看登入狀態」的指令，所以先用 --version 確認裝了沒有，
     // 再讀它存憑證的檔案判斷是帳號登入還是 API 金鑰。
     // --version 本身不會失敗，所以只要不是 0 就是沒裝 —— cmd.exe 找不到命令的
@@ -63,7 +66,7 @@ export function probeCliAuth(
     probe(spawner, { file: 'cmd.exe', args: ['/c', 'opencode', 'auth', 'list'], cwd }, (stdout) =>
       parseOpencodeAuth(stdout, hasStoredKey('opencode')),
     ),
-  ]).then(([claude, codex, muse, opencode]) => ({ claude, codex, muse, opencode }));
+  ]).then(([claude, codex, agy, muse, opencode]) => ({ claude, codex, agy, muse, opencode }));
 }
 
 function probe(

@@ -35,10 +35,11 @@ beforeEach(() => {
 });
 
 describe('CliAuthStore 預設值', () => {
-  it('還沒設定過時：三支 CLI 預設用登入，OpenCode 只能用 API 金鑰', () => {
+  it('還沒設定過時：四支 CLI 預設用登入，OpenCode 只能用 API 金鑰', () => {
     const settings = store.settings();
     expect(settings.claude).toEqual({ mode: 'login', hasKey: false });
     expect(settings.codex).toEqual({ mode: 'login', hasKey: false });
+    expect(settings.agy).toEqual({ mode: 'login', hasKey: false });
     expect(settings.muse).toEqual({ mode: 'login', hasKey: false });
     expect(settings.opencode).toEqual({ mode: 'apiKey', hasKey: false });
   });

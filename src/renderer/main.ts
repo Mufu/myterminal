@@ -348,6 +348,7 @@ new CliStatusView(
   {
     claude: $<HTMLElement>('cli-claude'),
     codex: $<HTMLElement>('cli-codex'),
+    agy: $<HTMLElement>('cli-agy'),
     muse: $<HTMLElement>('cli-muse'),
     opencode: $<HTMLElement>('cli-opencode'),
   },
