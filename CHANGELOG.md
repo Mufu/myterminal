@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 2026-12-03
+## 0.2.1 — 2026-12-07
 
 - 加入 **Antigravity CLI（`agy`）** 完整支援，涵蓋 Terminal 主程式與工作流程式：
   - 互動式工作階段（開啟終端主列、進階連接、已儲存連線、PowerShell / WSL）。
@@ -8,6 +8,7 @@
   - 無介面 Agent 任務與工作流節點（`AgyRunner` + `agyEvents()`）：原生 `agy.exe` 執行 `stream-json`，三檔權限對應 `--mode plan` / `--mode accept-edits` / `--dangerously-skip-permissions`，支援工具摘要、token 統計、`--resume` 接續對話、接手與畫布「開終端機並啟動 Antigravity」。
 - 「開啟終端」快速啟動對話框加入工作目錄輸入框、「瀏覽…」資料夾選擇器與「啟動目錄」預覽，可直接於指定目錄開啟 PowerShell／各 CLI，並在登入續開或切往「進階連接」時自動帶入該目錄。
 - 互動式 CLI（「開啟終端」與「進階連接」）加入權限等級選單（預設／唯讀／可修改檔案／完全放行），自動對應五支 CLI 的旗標並在清單上標示「完全放行」徽章；亦可存成已儲存連線。
+- 修正終端機輸出超過一頁時捲軸無法用滑鼠點擊或拖曳：xterm 的欄列數多算了外框 padding，文字層蓋住了捲軸，最底下一兩列也被裁掉。
 
 ### 驗證
 
