@@ -787,7 +787,10 @@ html[data-app='workflow'] #btn-add-pane,
   min-height: 0;
 }
 
+/* FitAddon 拿父元素的 computed width/height 算欄列數；border-box 下那個值含 padding，
+   會多算欄數讓 .xterm-screen 蓋住捲軸，所以這一層要用 content-box。*/
 .term-host {
+  box-sizing: content-box;
   position: absolute;
   inset: 0;
   padding: var(--term-pad);
