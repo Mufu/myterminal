@@ -345,6 +345,56 @@ JSON schema、節點型別、怎麼加一種新節點，見
 
 詳細架構、Notion Database Schema 與協定見 [`docs/NOTION-INTEGRATION.md`](docs/NOTION-INTEGRATION.md)。
 
+#### Notion 與本機直連首次設定步驟
+
+**1. 只想讓開啟中的 Terminal 與工作流即時互通（免 Notion、完全離線）**
+
+1. 開啟 `myterminal` 或 `myterminal 工作流`，按右下角頁尾的 **「整合」**。
+2. 勾選 **「啟用 Terminal ↔ 工作流本機直連（Named Pipe）」**（以及「工作流接手節點時優先送到已開啟的 Terminal 視窗」），按 **「儲存」**。
+3. 兩個程式都開著時，狀態會顯示 **「已連線（另一端開啟中）」**：
+   - 在 Terminal 工具列按 **「送到工作流」**，會自動帶入目前工作階段目錄與選取／輸入字內容直接啟動工作流。
+   - 在工作流畫布按 **「接手」**、**「開終端機」** 或 **「開終端機並啟動」**，會直接送到 Terminal 四格視窗（若 Terminal 沒開會自動退回本視窗開啟）。
+
+**2. 取得 Notion Integration Token 並授權目標頁面／資料庫**
+
+1. 打開 [Notion Integrations](https://www.notion.so/profile/integrations)，點 **「New integration」**，類型選 **Internal**，建立後複製 **Internal Integration Secret**（通常以 `ntn_` 開頭）。
+2. 在 Integration 的 **Capabilities** 確認勾選 **Read content**、**Update content**、**Insert content**。
+3. **最重要的一步（避免 404）**：打開你要給程式讀寫的那個 **Notion Page** 或 **Database**，點右上角 **`···`** → **Connections** → 搜尋並加入剛建立的 Integration。
+
+**3. 在程式裡設定並測試連線**
+
+1. 在任一程式右下角按 **「整合」**（兩個程式共用同一份設定，只需設定一次）。
+2. 把 Token 貼進 **「Integration Token」**，按 **「測試連線」**，看到 `✔ 已連線` 即表示憑證有效。
+3. 依需求勾選功能並按 **「儲存」**：
+   - **雙 AI 互驗共享白板（開關 3）**：勾選 **「啟用 AI 共享 Notion 頁面上下文」**。
+     - 預設模式 **「由 App 讀寫區塊並注入 `{{notion.context}}`」** 五支 CLI 通用，不需另外裝 MCP；若 CLI 本身已接好 Notion MCP，可切換成 **「額外注入 `NOTION_TOKEN`」**。
+     - 在工作流程式執行 **「雙 AI 互驗：Antigravity 實作，Claude 審查」** 時，把該 Notion Page 網址貼進 **「Notion 共享頁面（選填）」** 即可讓兩支 AI 讀寫同一份規格與審查紀錄。
+   - **Notion 任務看板同步與遠端批准（開關 2）**：
+     - 在 Notion 建一個 Database 並授權給同一個 Integration，直接複製資料庫網址貼進 **「Database ID 或網址」**（程式會自動抽出 32 碼 ID）。
+     - 按 **「測試連線」** 可直接檢查資料庫標題與是否缺少建議欄位；未建齊的欄位會自動略過，不會造成同步失敗。建議建立的欄位如下：
+
+| 欄位名稱 | Notion 類型 | 用途 |
+| --- | --- | --- |
+| `Title`（或任意 Title 欄） | Title | 任務標題 |
+| `Status` | Select | `Draft` / `Ready` / `Running` / `Needs Approval` / `Needs Human` / `Done` / `Failed` / `Rejected` |
+| `Workflow` | Rich Text 或 Select | 要執行的工作流 ID（例如 `agy-claude-cross-review`） |
+| `Project Cwd` | Rich Text | 本機專案完整長路徑（避免 8.3 短路徑） |
+| `Run ID` | Rich Text | 工作流執行 ID（程式自動填寫） |
+| `Agent Kind` | Select | `claude` / `codex` / `agy` / `muse` / `opencode` |
+| `Agent Session ID` | Rich Text | 供 Terminal 一鍵接手續聊的對話 ID |
+| `Permission` | Select | `readonly` / `edit` / `full` |
+| `Approval` | Select | `Pending` / `Approved` / `Rejected`（在手機或網頁改為 `Approved` / `Rejected` 即可遠端批准） |
+| `Machine` | Rich Text | 認領此票的機器名稱（避免多台電腦重複撿單） |
+| `Cost` / `Summary` / `Last Synced` | Rich Text / Date | 估算用量、執行摘要與最後同步時間 |
+
+     - 勾選 **「啟用 Notion Database 任務看板與遠端批准」** 並按 **「儲存」** 後，`myterminal` 右側欄就會出現 **「Notion 任務」** 清單，點 **「接手」** 即可帶回原目錄、CLI、對話 ID 與權限繼續處理。
+
+**常見排錯**
+
+- **`401`**：Token 貼錯或已在 Notion 後台撤銷，請重新產生並儲存。
+- **`404`**：目標 Page 或 Database 尚未加入 Integration 連線（請檢查頁面右上角 **`···` → Connections**）。
+- **`403`**：Integration 的 Capabilities 缺少讀取或寫入權限。
+
 各自的節點與座標見 [`docs/WORKFLOW.md`](docs/WORKFLOW.md) 的「內建範本」。
 最早的那一份「實作 → 審查 → 批准」長這樣：
 
