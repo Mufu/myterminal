@@ -52,6 +52,20 @@ const api: MyTerminalApi = {
   resetAssistant: () => ipcRenderer.invoke(IPC.assistantReset),
   cancelAssistant: () => ipcRenderer.invoke(IPC.assistantCancel),
 
+  integrationSettings: () => ipcRenderer.invoke(IPC.integrationsGet),
+  saveIntegrationSettings: (request) => ipcRenderer.invoke(IPC.integrationsSave, request),
+  testNotionConnection: (request) => ipcRenderer.invoke(IPC.integrationsTestNotion, request),
+  notionTasks: () => ipcRenderer.invoke(IPC.notionTasks),
+  refreshNotionTasks: () => ipcRenderer.invoke(IPC.notionRefresh),
+  markNotionTaskDone: (pageId, summary) =>
+    ipcRenderer.invoke(IPC.notionMarkDone, { pageId, summary }),
+  openNotionUrl: (url) => ipcRenderer.invoke(IPC.notionOpenUrl, url),
+
+  bridgeStatus: () => ipcRenderer.invoke(IPC.bridgeStatus),
+  bridgeSendToTerminal: (request) => ipcRenderer.invoke(IPC.bridgeSendToTerminal, request),
+  bridgeListWorkflows: () => ipcRenderer.invoke(IPC.bridgeListWorkflows),
+  bridgeStartWorkflow: (request) => ipcRenderer.invoke(IPC.bridgeStartWorkflow, request),
+
   onData: (listener) => void ipcRenderer.on(IPC.data, (_e, payload) => listener(payload)),
   onExit: (listener) => void ipcRenderer.on(IPC.exit, (_e, payload) => listener(payload)),
   onSessionsChanged: (listener) =>
@@ -64,6 +78,16 @@ const api: MyTerminalApi = {
     void ipcRenderer.on(IPC.cliAuthChanged, (_e, payload) => listener(payload)),
   onAssistantEvent: (listener) =>
     void ipcRenderer.on(IPC.assistantEvent, (_e, payload) => listener(payload)),
+  onIntegrationsChanged: (listener) =>
+    void ipcRenderer.on(IPC.integrationsChanged, (_e, payload) => listener(payload)),
+  onNotionTasksChanged: (listener) =>
+    void ipcRenderer.on(IPC.notionTasksChanged, (_e, payload) => listener(payload)),
+  onNotionStatusChanged: (listener) =>
+    void ipcRenderer.on(IPC.notionStatusChanged, (_e, payload) => listener(payload)),
+  onBridgeSessionOpened: (listener) =>
+    void ipcRenderer.on(IPC.bridgeSessionOpened, (_e, payload) => listener(payload)),
+  onBridgeFocusSession: (listener) =>
+    void ipcRenderer.on(IPC.bridgeFocusSession, (_e, payload) => listener(payload)),
 };
 
 contextBridge.exposeInMainWorld('myterminal', api);

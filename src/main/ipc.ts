@@ -1,4 +1,4 @@
-import { BrowserWindow, clipboard, dialog, ipcMain, type WebContents } from 'electron';
+import { BrowserWindow, clipboard, dialog, ipcMain, shell, type WebContents } from 'electron';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { IPC } from '../shared/ipc';
@@ -14,11 +14,19 @@ import type {
 import type { SavedProfile } from '../shared/profile';
 import type { CliId } from '../shared/cli-auth';
 import { loginProfile, validateCliSetting } from '../shared/cli-auth';
+import type {
+  SaveIntegrationSettingsRequest,
+  TestNotionConnectionRequest,
+} from '../shared/integrations';
+import { validateIntegrationSettings } from '../shared/integrations';
 import type { SessionManager } from './session-manager';
 import type { SessionLogger } from './session-logger';
 import type { ProfileStore } from './profile-store';
 import type { AssistantService } from './assistant-service';
 import type { CliAuthBridge } from './cli-auth-bridge';
+import type { IntegrationStore } from './integration-store';
+import { NotionHttpClient } from './notion/notion-client';
+import type { NotionTaskBoardService } from './notion/notion-task-board';
 import type { RoleService } from './role-library';
 
 /** 登入用的工作階段開出來時還沒有終端機，先給一個尺寸，show() 時會量過重設。*/
@@ -38,6 +46,9 @@ export function registerIpc(
   getWebContents: () => WebContents | null,
   profiles?: ProfileStore,
   assistant?: AssistantService,
+  integrations?: IntegrationStore,
+  notionBoard?: NotionTaskBoardService,
+  onIntegrationsSaved?: () => void,
 ): void {
   const send = (channel: string, payload: unknown): void => {
     getWebContents()?.send(channel, payload);
@@ -180,4 +191,48 @@ export function registerIpc(
     loginSessions.add(session.id);
     return session.id;
   });
+
+  if (integrations) {
+    ipcMain.handle(IPC.integrationsGet, () => integrations.get());
+    ipcMain.handle(IPC.integrationsSave, (_e, req: SaveIntegrationSettingsRequest) => {
+      const errors = validateIntegrationSettings(req, integrations.get().hasNotionToken);
+      if (errors.length > 0) throw new Error(errors.join('\n'));
+      const saved = integrations.save(req);
+      send(IPC.integrationsChanged, saved);
+      onIntegrationsSaved?.();
+      return saved;
+    });
+    ipcMain.handle(IPC.integrationsTestNotion, async (_e, req?: TestNotionConnectionRequest) => {
+      const token = req?.notionToken?.trim() || integrations.notionToken();
+      if (!token) return { ok: false, error: '尚未設定 Notion Token' };
+      const client = new NotionHttpClient(token);
+      return client.testConnection({ databaseId: req?.databaseId, pageId: req?.pageId });
+    });
+  }
+
+  ipcMain.handle(IPC.notionOpenUrl, async (_e, url: string) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return;
+      await shell.openExternal(parsed.toString());
+    } catch {
+      // 非法網址直接略過，不打開任意協定。
+    }
+  });
+
+  if (notionBoard) {
+    notionBoard.on('changed', (tasks) => send(IPC.notionTasksChanged, tasks));
+    notionBoard.on('status', (status) => send(IPC.notionStatusChanged, status));
+    ipcMain.handle(IPC.notionTasks, () => notionBoard.tasks());
+    ipcMain.handle(IPC.notionRefresh, () => notionBoard.refresh());
+    ipcMain.handle(
+      IPC.notionMarkDone,
+      (_e, req: { pageId: string; summary?: string }) =>
+        notionBoard.markDone(req.pageId, req.summary),
+    );
+  } else {
+    ipcMain.handle(IPC.notionTasks, () => []);
+    ipcMain.handle(IPC.notionRefresh, () => []);
+    ipcMain.handle(IPC.notionMarkDone, () => []);
+  }
 }

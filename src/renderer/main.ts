@@ -6,10 +6,13 @@ import type { TerminalPlacement } from './app-state';
 import { DEFAULT_TERMINAL_FONT_SIZE, TerminalView } from './terminal-view';
 import { SessionListView } from './session-list-view';
 import { ProfileListView } from './profile-list-view';
+import { NotionTaskListView } from './notion-task-list-view';
 import { CliStatusView } from './cli-status-view';
 import { NewConnectionDialog } from './new-connection-dialog';
 import type { NewConnectionType } from './new-connection-dialog';
 import { CliSettingsDialog, cliCanOpen } from './cli-settings-dialog';
+import { IntegrationSettingsDialog } from './integration-settings-dialog';
+import { SendToWorkflowDialog } from './send-to-workflow-dialog';
 import { RolePickerDialog } from './role-picker-dialog';
 import { InputPanel } from './input-panel';
 import { AssistantPanel } from './assistant-panel';
@@ -317,7 +320,19 @@ new SessionListView(
   $<HTMLElement>('session-count'),
   state,
   (id) => void api.close(id),
-  (session) => new TakeOverCommand((p) => void createSession(p), session).execute(),
+  (session) =>
+    new TakeOverCommand((p) => {
+      if (!isWorkflow) {
+        void createSession(p);
+        return;
+      }
+      void api
+        .bridgeSendToTerminal({ profile: p })
+        .then((res) => {
+          if (res.delivered !== 'terminal') void createSession(p);
+        })
+        .catch(() => void createSession(p));
+    }, session).execute(),
   (id) => state.addVisibleSession(id),
   (id) => state.removeVisibleSession(id),
 );
@@ -330,11 +345,33 @@ if (!isWorkflow) {
     (profile) => new ConnectFromProfileCommand((p) => void createSession(p), profile).execute(),
     (name) => void new RemoveProfileCommand(api, confirmRemove, name).execute(),
   );
+  new NotionTaskListView(
+    $<HTMLElement>('notion-panel-head'),
+    $<HTMLUListElement>('notion-task-list'),
+    $<HTMLElement>('notion-count'),
+    $<HTMLButtonElement>('btn-notion-refresh'),
+    state,
+    {
+      onTakeOver: (profile) => void createSession(profile, currentPlacement()),
+      onRefresh: () => void api.refreshNotionTasks().then((tasks) => state.setNotionTasks(tasks)),
+      onMarkDone: (task) =>
+        void api
+          .markNotionTaskDone(task.pageId)
+          .then((tasks) => state.setNotionTasks(tasks))
+          .catch((error) => alert(`更新 Notion 任務失敗：${errorText(error)}`)),
+      onOpenUrl: (url) => void api.openNotionUrl(url),
+    },
+  );
   api.onProfilesChanged((profiles) => state.setProfiles(profiles));
+  api.onNotionTasksChanged((tasks) => state.setNotionTasks(tasks));
+  api.onNotionStatusChanged((status) => state.setNotionStatus(status));
   void api.listProfiles().then((profiles) => state.setProfiles(profiles));
+  void api.notionTasks().then((tasks) => state.setNotionTasks(tasks));
 } else {
   $('profile-panel-head').remove();
   $('profile-list').remove();
+  $('notion-panel-head').remove();
+  $('notion-task-list').remove();
 }
 
 const refreshCliAuth = new RefreshCliAuthCommand(api, state);
@@ -344,6 +381,31 @@ refreshCliButton.addEventListener('click', (event) => {
   event.stopPropagation();
   void refreshCliAuth.execute();
 });
+
+const integrationSettingsDialog = new IntegrationSettingsDialog(state, api);
+$<HTMLButtonElement>('btn-integrations').addEventListener('click', (event) => {
+  event.stopPropagation();
+  integrationSettingsDialog.open();
+});
+
+const sendToWorkflowButton = $<HTMLButtonElement>('btn-send-workflow');
+if (!isWorkflow) {
+  const sendToWorkflowDialog = new SendToWorkflowDialog(api);
+  const syncBridgeButton = (): void => {
+    sendToWorkflowButton.hidden = !state.integrationSettings?.localBridge.enabled;
+  };
+  state.subscribe(syncBridgeButton);
+  syncBridgeButton();
+  sendToWorkflowButton.addEventListener('click', () => {
+    const active = state.activeSession();
+    const selection = activeTerminal()?.getSelection().trim() ?? '';
+    const task = selection || inputPanel.getText().trim();
+    void sendToWorkflowDialog.open({ cwd: active?.cwd, task });
+  });
+} else {
+  sendToWorkflowButton.remove();
+  $('send-to-workflow').remove();
+}
 
 new CliStatusView(
   {
@@ -564,6 +626,26 @@ async function initialize(): Promise<void> {
   api.onSessionsChanged((sessions) => state.setSessions(sessions, pendingPlacements.size === 0));
   // 登入流程跑完之後 main 重探的結果。
   api.onCliAuthChanged((auth) => state.setCliAuth(auth));
+  api.onIntegrationsChanged((settings) => state.setIntegrationSettings(settings));
+  api.onBridgeSessionOpened(({ sessionId, prefillInput }) => {
+    void api.list().then((sessions) => {
+      state.setSessions(sessions, false);
+      state.placeSession(sessionId, currentPlacement());
+      state.showTerminal();
+      syncTerminals();
+      terminals.get(sessionId)?.resize(true);
+      if (prefillInput) {
+        state.showInputPanel();
+        inputPanel.setText(prefillInput);
+      }
+    });
+  });
+  api.onBridgeFocusSession(({ sessionId }) => {
+    if (!sessionId) return;
+    state.setActive(sessionId);
+    state.showTerminal();
+    syncTerminals();
+  });
   api.onData(({ id, data }) => {
     const view = terminals.get(id);
     if (view) view.write(data);
@@ -579,6 +661,7 @@ async function initialize(): Promise<void> {
   void api.cliAuth().then((auth) => state.setCliAuth(auth));
   // 使用者自己選的登入方式：晶片上的字以它為準 (選了金鑰就是拿金鑰在跑)。
   void api.cliSettings().then((settings) => state.setCliSettings(settings));
+  void api.integrationSettings().then((settings) => state.setIntegrationSettings(settings));
   // 角色庫：開機掃一次，選擇器的標頭 (資料夾、掃出幾個) 也是同一份結果。
   void api.listRoles().then((result) => {
     state.setRoles(result.roles);

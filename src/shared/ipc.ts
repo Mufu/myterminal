@@ -44,6 +44,17 @@ export const IPC = {
   assistantAsk: 'assistant:ask',
   assistantReset: 'assistant:reset',
   assistantCancel: 'assistant:cancel',
+  integrationsGet: 'integrations:get',
+  integrationsSave: 'integrations:save',
+  integrationsTestNotion: 'integrations:test-notion',
+  notionTasks: 'notion:tasks',
+  notionRefresh: 'notion:refresh',
+  notionMarkDone: 'notion:mark-done',
+  notionOpenUrl: 'notion:open-url',
+  bridgeStatus: 'bridge:status',
+  bridgeSendToTerminal: 'bridge:send-to-terminal',
+  bridgeListWorkflows: 'bridge:list-workflows',
+  bridgeStartWorkflow: 'bridge:start-workflow',
 
   /** main -> renderer (send) */
   data: 'session:data',
@@ -53,6 +64,11 @@ export const IPC = {
   workflowChanged: 'workflow:changed',
   cliAuthChanged: 'cli:auth-changed',
   assistantEvent: 'assistant:event',
+  integrationsChanged: 'integrations:changed',
+  notionTasksChanged: 'notion:tasks-changed',
+  notionStatusChanged: 'notion:status-changed',
+  bridgeSessionOpened: 'bridge:session-opened',
+  bridgeFocusSession: 'bridge:focus-session',
 } as const;
 
 export interface CreateSessionRequest {

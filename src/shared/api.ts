@@ -4,6 +4,21 @@ import type { ConnectionDirectoryRequest, DataEvent, ExitEvent, RolesResult, Sav
 import type { RunState, WorkflowDefinition, WorkflowInfo } from './workflow';
 import type { CliAuthSetting, CliAuthStatus, CliId } from './cli-auth';
 import type { AssistantEvent } from './assistant';
+import type {
+  BridgeOpenSessionParams,
+  BridgeStartWorkflowParams,
+  BridgeStartWorkflowResult,
+  LocalBridgeStatus,
+  SendToTerminalResult,
+} from './bridge';
+import type {
+  IntegrationSettings,
+  NotionSyncRuntimeStatus,
+  NotionTaskSummary,
+  SaveIntegrationSettingsRequest,
+  TestNotionConnectionRequest,
+  TestNotionConnectionResult,
+} from './integrations';
 
 export type AppKind = 'terminal' | 'workflow';
 
@@ -76,6 +91,21 @@ export interface MyTerminalApi {
   /** 回答到一半按「取消」。*/
   cancelAssistant(): Promise<void>;
 
+  /** 互通與 Notion 整合設定；Token 本身永遠不會傳給 renderer。*/
+  integrationSettings(): Promise<IntegrationSettings>;
+  saveIntegrationSettings(request: SaveIntegrationSettingsRequest): Promise<IntegrationSettings>;
+  testNotionConnection(request?: TestNotionConnectionRequest): Promise<TestNotionConnectionResult>;
+  notionTasks(): Promise<NotionTaskSummary[]>;
+  refreshNotionTasks(): Promise<NotionTaskSummary[]>;
+  markNotionTaskDone(pageId: string, summary?: string): Promise<NotionTaskSummary[]>;
+  openNotionUrl(url: string): Promise<void>;
+
+  /** 層級 1：Windows Named Pipe 本機直連。 */
+  bridgeStatus(): Promise<LocalBridgeStatus>;
+  bridgeSendToTerminal(request: BridgeOpenSessionParams): Promise<SendToTerminalResult>;
+  bridgeListWorkflows(): Promise<WorkflowInfo[]>;
+  bridgeStartWorkflow(request: BridgeStartWorkflowParams): Promise<BridgeStartWorkflowResult>;
+
   onData(listener: (event: DataEvent) => void): void;
   onExit(listener: (event: ExitEvent) => void): void;
   onSessionsChanged(listener: (sessions: SessionInfo[]) => void): void;
@@ -85,6 +115,13 @@ export interface MyTerminalApi {
   onCliAuthChanged(listener: (status: CliAuthStatus) => void): void;
   /** 助理的回答：一段文字、講完了、或失敗。*/
   onAssistantEvent(listener: (event: AssistantEvent) => void): void;
+  /** 共用整合設定被任一 App 更新時推送。*/
+  onIntegrationsChanged(listener: (settings: IntegrationSettings) => void): void;
+  onNotionTasksChanged(listener: (tasks: NotionTaskSummary[]) => void): void;
+  onNotionStatusChanged(listener: (status: NotionSyncRuntimeStatus) => void): void;
+  /** 對方透過本機直連要求本視窗開啟並顯示剛建立的工作階段。*/
+  onBridgeSessionOpened(listener: (event: { sessionId: string; prefillInput?: string }) => void): void;
+  onBridgeFocusSession(listener: (event: { sessionId?: string }) => void): void;
 }
 
 declare global {

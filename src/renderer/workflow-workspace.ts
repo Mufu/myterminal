@@ -15,6 +15,7 @@ import {
   OpenNodeShellCommand,
   OpenNodeCliCommand,
   CopyNodePromptCommand,
+  cliStartupCommand,
   OpenEditorCommand,
   CloseEditorCommand,
   SaveWorkflowCommand,
@@ -187,11 +188,29 @@ export function mountWorkflow({
     }, { title: '工作流根目錄', hint: '請為這次手動操作指定開始節點的根目錄。' });
   }
 
+  /**
+   * 優先透過本機直連把終端／接手送到已開啟的 myterminal 四格視窗；
+   * 若開關 1 未啟用或 Terminal 未開啟，則無縫退回工作流程式內部開啟。
+   */
+  async function openOrBridge(profile: ConnectionProfile, prefillInput?: string): Promise<void> {
+    try {
+      const result = await api.bridgeSendToTerminal({ profile, prefillInput });
+      if (result.delivered === 'terminal') return;
+    } catch {
+      // 本機直連異常時自動降級在本視窗開啟。
+    }
+    await createSession(profile);
+    if (prefillInput) {
+      state.showInputPanel();
+      inputPanel.setText(prefillInput);
+    }
+  }
+
   function openNodeShell(nodeId: string): void {
     const node = agentNode(nodeId);
     if (!node) return;
     withNodeCwd(node, (cwd) =>
-      new OpenNodeShellCommand((profile) => void createSession(profile), {
+      new OpenNodeShellCommand((profile) => void openOrBridge(profile), {
         name: shellSessionName(editorModel.definition.name, node),
         shell: nodeShell(node),
         cwd,
@@ -202,17 +221,34 @@ export function mountWorkflow({
   function openNodeCli(nodeId: string): void {
     const node = agentNode(nodeId);
     if (!node) return;
-    withNodeCwd(node, (cwd) =>
-      new OpenNodeCliCommand((profile) => void createSession(profile), state, inputPanel, {
+    withNodeCwd(node, (cwd) => {
+      const prompt = renderNodePrompt(node, editorRun(), state.roles);
+      const spec = {
         name: cliSessionName(editorModel.definition.name, node),
         shell: nodeShell(node),
         cwd,
         kind: node.config.kind,
         permission: node.config.permission ?? 'readonly',
-        prompt: renderNodePrompt(node, editorRun(), state.roles),
+        prompt,
         resumeId: nodeResumeId(node),
-      }).execute(),
-    );
+      };
+      // 先試本機直連送到 Terminal（連同預填提示）；退回本地時才走原本的 OpenNodeCliCommand。
+      const preferBridge =
+        state.integrationSettings?.localBridge.enabled &&
+        state.integrationSettings.localBridge.preferTerminalForHandoff;
+      if (preferBridge) {
+        const profile: ConnectionProfile = {
+          type: spec.kind,
+          name: spec.name,
+          cwd: spec.cwd,
+          baseShell: spec.shell,
+          startupCommand: cliStartupCommand(spec.kind, spec.permission, spec.resumeId),
+        };
+        void openOrBridge(profile, prompt);
+        return;
+      }
+      new OpenNodeCliCommand((profile) => void createSession(profile), state, inputPanel, spec).execute();
+    });
   }
 
   /** 這個節點跑過的話就接續它那段對話；換了一支 CLI 就接不上了。*/
@@ -235,7 +271,7 @@ export function mountWorkflow({
   function takeOver(sessionId: string): void {
     const session = state.sessions.find((s) => s.id === sessionId);
     if (!session) return;
-    new TakeOverCommand((profile) => void createSession(profile), session).execute();
+    new TakeOverCommand((profile) => void openOrBridge(profile), session).execute();
   }
 
   const saveWorkflow = new SaveWorkflowCommand(

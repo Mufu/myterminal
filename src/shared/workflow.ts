@@ -331,6 +331,10 @@ export interface RunNodeState {
   status: RunNodeStatus;
   /** 這個節點的 CLI 執行在畫面上對應的工作階段，點一下可以切過去看。*/
   sessionId?: string;
+  /** CLI 本身的對話 ID（claude --resume / agy --resume 接手用）。*/
+  agentSessionId?: string;
+  /** 節點執行時的權限等級（接手時沿用）。*/
+  permission?: AgentPermission;
   costUsd?: number;
   /** CLI 回報的 token 總數；Codex 只回報這個，不回報金額。*/
   tokens?: number;

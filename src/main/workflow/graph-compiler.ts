@@ -16,7 +16,9 @@ import type { RoleRegistry } from '../role-library';
 import { builtinRegistry } from '../role-library';
 import { renderTemplate } from '../../shared/template';
 import type { AdoptSpec } from '../session-manager';
+import type { AgentPermission } from '../../shared/agent';
 import type { IAgentRun, IAgentRunnerFactory } from '../agent-runner';
+import type { INotionContextProvider } from '../notion/notion-context';
 import type { SessionInfo } from '../../shared/session';
 import { resolveAgentDirectory, resolveWorkflowRoot } from './workflow-directories';
 
@@ -101,6 +103,8 @@ export type NodeReport = (event: {
   nodeId: string;
   status: RunNodeStatus;
   sessionId?: string;
+  agentSessionId?: string;
+  permission?: AgentPermission;
   costUsd?: number;
   /** CLI 回報的 token 總數 (Codex 只回報這個)。*/
   tokens?: number;
@@ -119,6 +123,8 @@ export interface CompileDeps {
   timers?: Timers;
   /** 角色從哪裡查；省略就是只有內建那五個。*/
   roles?: RoleRegistry;
+  /** 開關 3：Notion 上下文讀取與節點摘要附加（可選，省略時完全離線）。*/
+  notion?: INotionContextProvider;
 }
 
 /** invoke 的回傳：狀態再加上 LangGraph 中斷時塞進來的那個 key。*/
@@ -276,7 +282,10 @@ async function runAgent(
     };
   }
 
-  const prompt = render(config.prompt, state, deps.params);
+  const needsNotionContext = /\{\{\s*notion\.context\s*\}\}/.test(config.prompt);
+  const notionContext =
+    needsNotionContext && deps.notion ? await deps.notion.readContext(deps.params) : '';
+  const prompt = render(config.prompt, state, deps.params, notionContext);
   deps.report?.({ nodeId: node.id, status: 'running', attempts });
   const cwd = control.root
     ? resolveAgentDirectory(
@@ -323,15 +332,29 @@ async function runAgent(
     nodeId: node.id,
     status: ok ? 'done' : 'failed',
     sessionId: session.id,
+    agentSessionId: outcome.sessionId,
+    permission,
     costUsd: outcome.costUsd,
     tokens: outcome.tokens,
     attempts,
   });
 
+  const finalText = overBudget ? `超出這次執行的用量上限 (估算 $${cap})` : outcome.text;
+  if (deps.notion && !control.cancelled) {
+    await deps.notion.appendNodeOutput(deps.params, {
+      workflowName: def.name,
+      nodeLabel: node.label,
+      kind: config.kind,
+      attempts,
+      ok,
+      text: finalText,
+    });
+  }
+
   return {
     outputs: {
       [node.id]: {
-        text: overBudget ? `超出這次執行的用量上限 (估算 $${cap})` : outcome.text,
+        text: finalText,
         sessionId: outcome.sessionId,
         ok,
         costUsd: outcome.costUsd,
@@ -388,15 +411,17 @@ function waitForResult(run: IAgentRun, timeoutSec: number, timers: Timers): Prom
   });
 }
 
-/** 提示樣板：{{節點id.text}} 代入上游輸出，{{params.x}} 代入啟動參數。*/
+/** 提示樣板：{{節點id.text}} 代入上游輸出，{{params.x}} 代入啟動參數，{{notion.context}} 代入 Notion 頁面內容。*/
 export function render(
   template: string,
   state: RunGraphState,
   params: Record<string, string>,
+  notionContext = '',
 ): string {
   return renderTemplate(template, (head, field) => {
     // 執行時代不出來的一律是空字串 —— 把 {{…}} 原樣送給 CLI 更難懂。
     if (head === 'params') return params[field] ?? '';
+    if (head === 'notion' && field === 'context') return notionContext;
     if (field === 'text') return state.outputs[head]?.text ?? '';
     return undefined;
   });

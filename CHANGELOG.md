@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — 2026-12-10
+
+- 加入 **Workflow 與 Terminal 三層互通及 Notion 整合**（全由右下角頁尾「整合」對話框各自開關，關閉時維持純離線本機運作，設計規格見 [`docs/NOTION-INTEGRATION.md`](docs/NOTION-INTEGRATION.md)）：
+  - **共用整合設定（DPAPI 加密）**：Terminal 與工作流程式共用 `%APPDATA%\myterminal\shared\integrations.json`（E2E 使用 `--user-data-dir` 自動隔離），Notion Token 經 Windows DPAPI 加密落盤不進 IPC，任一程式儲存後雙端即時同步並支援連線與資料庫欄位檢查。
+  - **開關 3 — AI 共享 Notion 上下文與雙 AI 互驗**：新增第 9 份內建範本 **「雙 AI 互驗：Antigravity 實作，Claude 審查」**（`agy-claude-cross-review`，含選填 `notionPage` 參數）；`GraphCompiler` 支援 `{{notion.context}}` 樣板讀取與節點完成摘要附加（`app-managed` 五支 CLI 通用），亦支援 `mcp-env` 模式將 `NOTION_TOKEN` 注入五支 CLI（WSL 自動合併 `WSLENV`）。
+  - **開關 2 — Notion 任務看板同步與遠端批准**：`NotionHttpClient` 內建 350ms 序列化限流與 `HTTP 429` 重試；工作流側 `NotionSyncService` 支援防抖狀態／成本／`agentSessionId` 回寫、失敗自動標記 `Needs Human`、遠端 `Approval` 輪詢自動 `resume()` 及 `Machine` 樂觀鎖自動撿單；Terminal 側欄新增可收合「Notion 任務」清單，支援一鍵接手、開終端、標記完成與外開 Notion 頁面。
+  - **開關 1 — Windows Named Pipe 本機直連**：以 `node:net` 實作雙向 NDJSON 協定，工作流的「接手」「開終端機」「開終端機並啟動 `<CLI>`」優先送到已開啟的 Terminal 四格並預填輸入面板（對方未開自動降級回本視窗）；Terminal 工具列新增「送到工作流」對話框，直接帶入目前目錄與選取／輸入文字啟動工作流。
+
+### 驗證
+
+- 48 個 Vitest 檔案、796 個單元測試全數通過（含真實 Windows Named Pipe 雙向測試與 Notion 限流／映射／同步測試）。
+- `npm run build`、`npm run dist` 與 `npm run dist:workflow` 通過。
+
 ## 0.2.1 — 2026-12-07
 
 - 加入 **Antigravity CLI（`agy`）** 完整支援，涵蓋 Terminal 主程式與工作流程式：

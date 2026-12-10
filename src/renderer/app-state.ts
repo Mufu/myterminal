@@ -2,6 +2,11 @@ import type { SessionInfo } from '../shared/session';
 import type { SavedProfile } from '../shared/profile';
 import type { RunState } from '../shared/workflow';
 import type { CliAuthSetting, CliAuthStatus, CliId } from '../shared/cli-auth';
+import type {
+  IntegrationSettings,
+  NotionSyncRuntimeStatus,
+  NotionTaskSummary,
+} from '../shared/integrations';
 import type { RoleInfo } from '../shared/roles';
 import { ROLES } from '../shared/roles';
 
@@ -26,6 +31,9 @@ export class AppState {
   private _cliAuth: CliAuthStatus | null = null;
   private _cliSettings: Record<CliId, CliAuthSetting> | null = null;
   private _cliProbing = false;
+  private _integrationSettings: IntegrationSettings | null = null;
+  private _notionTasks: NotionTaskSummary[] = [];
+  private _notionStatus: NotionSyncRuntimeStatus = { state: 'disabled' };
   private _view: MainView = 'terminal';
   private _assistantOpen = false;
   private _assistantBusy = false;
@@ -74,6 +82,21 @@ export class AppState {
   /** 正在探四支 CLI 的登入狀態；這段期間晶片上寫「偵測中…」。*/
   get cliProbing(): boolean {
     return this._cliProbing;
+  }
+
+  /** 互通與 Notion 整合設定；讀回來之前是 null。*/
+  get integrationSettings(): IntegrationSettings | null {
+    return this._integrationSettings;
+  }
+
+  /** Terminal 側欄顯示的 Notion 任務清單。*/
+  get notionTasks(): NotionTaskSummary[] {
+    return this._notionTasks;
+  }
+
+  /** Notion 看板同步執行狀態。*/
+  get notionStatus(): NotionSyncRuntimeStatus {
+    return this._notionStatus;
   }
 
   get view(): MainView {
@@ -209,6 +232,21 @@ export class AppState {
   setCliProbing(probing: boolean): void {
     if (probing === this._cliProbing) return;
     this._cliProbing = probing;
+    this.notify();
+  }
+
+  setIntegrationSettings(settings: IntegrationSettings): void {
+    this._integrationSettings = settings;
+    this.notify();
+  }
+
+  setNotionTasks(tasks: NotionTaskSummary[]): void {
+    this._notionTasks = tasks;
+    this.notify();
+  }
+
+  setNotionStatus(status: NotionSyncRuntimeStatus): void {
+    this._notionStatus = status;
     this.notify();
   }
 

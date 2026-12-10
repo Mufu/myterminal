@@ -318,7 +318,7 @@ JSON schema、節點型別、怎麼加一種新節點，見
 
 ![畫布編輯器](docs/images/UI-editor.png)
 
-內建範本**八份**（自己存的工作流放在
+內建範本**九份**（自己存的工作流放在
 `%APPDATA%\myterminal-workflow\workflows.json`，跟範本同一種格式，見
 [`docs/WORKFLOW.md`](docs/WORKFLOW.md) 的「自訂工作流的儲存」）。
 執行對話框選到哪一個，下面就寫那一句說明：
@@ -333,6 +333,17 @@ JSON schema、節點型別、怎麼加一種新節點，見
 | **重構：方案 → 批准 → 執行 → 測試** | 先看方案與風險再動手，改完跑既有測試確認行為沒變 | 4 |
 | **需求分析（只規劃不動碼）** | 兩個唯讀節點，一個檔案都不會動 | 2 |
 | **交叉審查：Claude 實作，Codex 審查** | 換一雙眼睛看；兩支 CLI 都要先登入 | 2 |
+| **雙 AI 互驗：Antigravity 實作，Claude 審查** | Antigravity 實作、Claude 審查並來回修正；選填 Notion 頁面可共享規格與每輪驗證紀錄 | 2 |
+
+### Workflow 與 Terminal 互通（整合設定）
+
+任一程式右側頁尾的 **「整合」** 按鈕可獨立開關三層互通能力（雙程式共用 `%APPDATA%\myterminal\shared\integrations.json`，Notion Token 以 Windows DPAPI 加密，三項全關時維持完全離線）：
+
+- **本機 App 直連（Windows Named Pipe）**：工作流接手或開終端時優先送到開啟中的 `myterminal` 四格並預填輸入面板（對方未開自動降級）；Terminal 工具列可按「送到工作流」直接派工。
+- **Notion 任務看板同步**：同步工作流進度與可接手 `sessionId`、支援遠端 `Approval` 批准與選擇性 `Ready` 自動撿單，並在 Terminal 側欄顯示「Notion 任務」一鍵接手清單。
+- **AI 共享 Notion 上下文**：支援 `{{notion.context}}` 區塊讀寫（五支 CLI 通用）或注入 `NOTION_TOKEN` 給 Notion MCP 使用。
+
+詳細架構、Notion Database Schema 與協定見 [`docs/NOTION-INTEGRATION.md`](docs/NOTION-INTEGRATION.md)。
 
 各自的節點與座標見 [`docs/WORKFLOW.md`](docs/WORKFLOW.md) 的「內建範本」。
 最早的那一份「實作 → 審查 → 批准」長這樣：

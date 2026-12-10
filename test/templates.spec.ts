@@ -24,7 +24,7 @@ import {
  */
 
 describe('內建範本', () => {
-  it('八份，順序固定，實作 → 審查 → 批准 排第一個', () => {
+  it('九份，順序固定，實作 → 審查 → 批准 排第一個', () => {
     expect(TEMPLATES.map((t) => t.id)).toEqual([
       'implement-review-approve',
       'software-dev',
@@ -34,6 +34,7 @@ describe('內建範本', () => {
       'refactor',
       'plan-only',
       'cross-review',
+      'agy-claude-cross-review',
     ]);
   });
 
@@ -83,16 +84,18 @@ describe('內建範本', () => {
         }
       });
 
-      it('只吃 task 與 cwd 兩個啟動參數，agent 節點都有工作目錄', () => {
+      it('宣告啟動參數包含 task 與 cwd，且所有引用皆已宣告、agent 節點都有工作目錄', () => {
         // 明寫出來，畫布的「啟動參數」面板才看得到。
-        expect(template.params).toEqual(DEFAULT_PARAMS);
+        const declared = template.params ?? [];
+        expect(declared.slice(0, DEFAULT_PARAMS.length)).toEqual(DEFAULT_PARAMS);
+        const names = declared.map((p) => p.name);
         for (const node of template.nodes) {
           if (node.type !== 'agent') continue;
           expect(node.config.cwd).toBe('{{params.cwd}}');
           const params = [...node.config.prompt.matchAll(/\{\{params\.(\w+)\}\}/g)].map(
             (m) => m[1],
           );
-          for (const name of params) expect(['task', 'cwd']).toContain(name);
+          for (const name of params) expect(names).toContain(name);
         }
       });
 

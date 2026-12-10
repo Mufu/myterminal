@@ -5,6 +5,12 @@
 
 export type AgentKind = 'claude' | 'codex' | 'agy' | 'muse' | 'opencode';
 
+export const AGENT_KINDS: readonly AgentKind[] = ['claude', 'codex', 'agy', 'muse', 'opencode'];
+
+export function isAgentKind(value: unknown): value is AgentKind {
+  return typeof value === 'string' && (AGENT_KINDS as readonly string[]).includes(value);
+}
+
 /**
  * 給 CLI 多少權限。三檔，各家 CLI 的對應在 main/agent-runner.ts：
  *   - readonly：最嚴格但仍會回答的模式 (claude plan / codex read-only /

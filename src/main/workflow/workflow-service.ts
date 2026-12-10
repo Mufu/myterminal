@@ -6,6 +6,7 @@ import type { RunState, RunStatus, WorkflowDefinition } from '../../shared/workf
 import { workflowRunParams } from '../../shared/workflow';
 import { validateWorkflowDirectories } from './workflow-directories';
 import type { IAgentRunnerFactory } from '../agent-runner';
+import type { INotionContextProvider } from '../notion/notion-context';
 import type { RoleRegistry } from '../role-library';
 import type {
   ApprovalAnswer,
@@ -48,6 +49,8 @@ export interface WorkflowServiceDeps {
   exists?: (path: string) => boolean;
   /** 角色從哪裡查 (內建 + 角色庫)；省略就是只有內建那五個。*/
   roles?: RoleRegistry;
+  /** 開關 3：Notion 上下文提供者（省略時完全離線）。*/
+  notion?: INotionContextProvider;
 }
 
 type WorkflowEvents = { changed: [RunState[]] };
@@ -217,6 +220,7 @@ export class WorkflowService extends EventEmitter<WorkflowEvents> {
       params: stored.params,
       timers: this.deps.timers,
       roles: this.deps.roles,
+      notion: this.deps.notion,
       report: (event) => this.report(stored, event),
     });
   }
@@ -227,6 +231,8 @@ export class WorkflowService extends EventEmitter<WorkflowEvents> {
     if (!node) return;
     node.status = event.status;
     if (event.sessionId) node.sessionId = event.sessionId;
+    if (event.agentSessionId) node.agentSessionId = event.agentSessionId;
+    if (event.permission) node.permission = event.permission;
     if (event.attempts !== undefined) node.attempts = event.attempts;
     if (event.costUsd !== undefined) {
       node.costUsd = (node.costUsd ?? 0) + event.costUsd;

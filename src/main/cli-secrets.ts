@@ -2,7 +2,9 @@ import type { ApiProvider, CliAuthSetting, CliId } from '../shared/cli-auth';
 import { OPENCODE_FREE_MODEL, OPENCODE_FREE_PROVIDER } from '../shared/cli-auth';
 import type { BaseShell } from '../shared/profile';
 import type { CliAuthStore } from './cli-auth-store';
+import type { IntegrationStore } from './integration-store';
 import type { CliInjection, CliSecrets } from './shell-factory';
+import { mergeWslenv } from './shell-factory';
 
 /**
  * OpenCode 的金鑰要放進哪個環境變數。這是 opencode 內建的 models.dev 註冊表裡
@@ -21,6 +23,7 @@ const PROVIDER_ENV: Partial<Record<ApiProvider, string>> = {
 /** Windows 的環境變數不會自動進 WSL，要列在 WSLENV 裡才會被帶過去。*/
 export const MUSE_WSLENV = 'META_API_KEY/u';
 export const AGY_WSLENV = 'GEMINI_API_KEY/u';
+export const NOTION_WSLENV = 'NOTION_TOKEN/u';
 
 /**
  * 一支 CLI 的工作階段要帶什麼環境變數進去。
@@ -77,7 +80,37 @@ export function cliInjection(
   }
 }
 
-/** 正式環境的縫線：設定與金鑰都從 CliAuthStore 拿。*/
-export function cliSecrets(store: CliAuthStore): CliSecrets {
-  return (id, baseShell) => cliInjection(id, store.get(id), store.secretFor(id), baseShell);
+export type ExtraCliEnv = (baseShell: BaseShell) => Record<string, string>;
+
+/**
+ * 開關 3 設為 mcp-env 時，替五支 CLI 注入 NOTION_TOKEN（WSL 另併入 WSLENV），
+ * 讓已設定 Notion MCP Server 的 CLI 能主動讀寫共享白板。
+ */
+export function notionMcpEnv(integrations: IntegrationStore): ExtraCliEnv {
+  return (baseShell) => {
+    const { notionAgentContext } = integrations.get();
+    if (!notionAgentContext.enabled || notionAgentContext.mode !== 'mcp-env') return {};
+    const token = integrations.notionToken();
+    if (!token) return {};
+    const env: Record<string, string> = { NOTION_TOKEN: token };
+    if (baseShell === 'wsl') env.WSLENV = NOTION_WSLENV;
+    return env;
+  };
+}
+
+/** 正式環境的縫線：設定與金鑰都從 CliAuthStore 拿，必要時疊上整合環境變數。*/
+export function cliSecrets(store: CliAuthStore, extraEnv?: ExtraCliEnv): CliSecrets {
+  return (id, baseShell) => {
+    const base = cliInjection(id, store.get(id), store.secretFor(id), baseShell);
+    if (!extraEnv) return base;
+    const extra = extraEnv(baseShell);
+    const keys = Object.keys(extra);
+    if (keys.length === 0) return base;
+    const env = { ...base.env };
+    for (const [key, value] of Object.entries(extra)) {
+      if (key === 'WSLENV') env.WSLENV = mergeWslenv(env.WSLENV, value);
+      else env[key] = value;
+    }
+    return { ...base, env };
+  };
 }

@@ -729,6 +729,101 @@ const CROSS_REVIEW: WorkflowDefinition = {
   ],
 };
 
+/** 雙 AI 互驗：Antigravity 實作、Claude 審查；選填 Notion 頁面即可共享上下文與紀錄。*/
+const AGY_CLAUDE_CROSS_REVIEW: WorkflowDefinition = {
+  version: 1,
+  id: 'agy-claude-cross-review',
+  name: '雙 AI 互驗：Antigravity 實作，Claude 審查',
+  description:
+    'Antigravity 實作、Claude 審查並來回修正；選填 Notion 頁面即可共享規格與每輪驗證紀錄。兩支 CLI 都要先登入。',
+  params: [
+    ...DEFAULT_PARAMS,
+    {
+      name: 'notionPage',
+      label: 'Notion 共享頁面（選填）',
+      kind: 'text',
+      required: false,
+      hint: '貼上 Notion Page 網址或 ID（需於整合設定啟用 AI 共享上下文）',
+    },
+  ],
+  nodes: [
+    { id: 'start', type: 'start', label: '開始', position: { x: 0, y: 0 } },
+    {
+      id: 'coder',
+      type: 'agent',
+      label: 'Antigravity 實作',
+      position: { x: 180, y: 0 },
+      config: {
+        kind: 'agy',
+        prompt:
+          '請完成以下任務：\n{{params.task}}\n\n' +
+          '若有共享 Notion 規格或背景如下（留空代表未提供）：\n{{notion.context}}\n\n' +
+          '最後請簡要列出修改的檔案與驗證方式。',
+        cwd: '{{params.cwd}}',
+        permission: 'edit',
+        role: 'coder',
+      },
+    },
+    {
+      id: 'reviewer',
+      type: 'agent',
+      label: 'Claude 審查',
+      position: { x: 360, y: 0 },
+      config: {
+        kind: 'claude',
+        prompt:
+          '請審查目前工作目錄的變更有沒有正確完成「{{params.task}}」。\n' +
+          '若有共享 Notion 規格與前輪紀錄如下（留空代表未提供）：\n{{notion.context}}\n\n' +
+          '請依嚴重度指出具體問題與檔案行號；若無重大問題則通過。最後一行只輸出 PASS 或 FAIL',
+        cwd: '{{params.cwd}}',
+        permission: 'readonly',
+        role: 'reviewer',
+      },
+    },
+    {
+      id: 'check',
+      type: 'condition',
+      label: '審查過了嗎',
+      position: { x: 540, y: 0 },
+      config: { source: 'reviewer', rule: { type: 'lastLineEquals', value: 'PASS' } },
+    },
+    {
+      id: 'approve',
+      type: 'approval',
+      label: '批准',
+      position: { x: 720, y: 0 },
+      config: { question: '雙 AI 互驗已完成，要保留這次的變更嗎？' },
+    },
+    {
+      id: 'coder-fix',
+      type: 'agent',
+      label: 'Antigravity 修正',
+      position: { x: 540, y: 160 },
+      config: {
+        kind: 'agy',
+        prompt:
+          'Claude 的審查意見如下，請逐項修正：\n{{reviewer.text}}\n\n' +
+          '共享 Notion 紀錄（若有）：\n{{notion.context}}',
+        cwd: '{{params.cwd}}',
+        permission: 'edit',
+        role: 'coder',
+        resumeFrom: 'coder',
+        maxAttempts: 3,
+      },
+    },
+    { id: 'end', type: 'end', label: '結束', position: { x: 900, y: 0 } },
+  ],
+  edges: [
+    { from: 'start', to: 'coder' },
+    { from: 'coder', to: 'reviewer', port: 'ok' },
+    { from: 'reviewer', to: 'check', port: 'ok' },
+    { from: 'check', to: 'approve', port: 'yes' },
+    { from: 'check', to: 'coder-fix', port: 'no' },
+    { from: 'coder-fix', to: 'reviewer', port: 'ok' },
+    { from: 'approve', to: 'end', port: 'approved' },
+  ],
+};
+
 export const TEMPLATES: readonly WorkflowDefinition[] = [
   IMPLEMENT_REVIEW_APPROVE,
   SOFTWARE_DEV,
@@ -738,6 +833,7 @@ export const TEMPLATES: readonly WorkflowDefinition[] = [
   REFACTOR,
   PLAN_ONLY,
   CROSS_REVIEW,
+  AGY_CLAUDE_CROSS_REVIEW,
 ];
 
 export function templateInfos(): WorkflowInfo[] {

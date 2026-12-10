@@ -55,6 +55,13 @@
           <span class="btn-label">紀錄</span>
         </button>
 
+        <button id="btn-send-workflow" type="button" title="將目前目錄與任務送到工作流程式執行" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 4h5v3h-5zM8.5 9h5v3h-5zM7.5 5.5h3v3.5"></path>
+          </svg>
+          <span class="btn-label">送到工作流</span>
+        </button>
+
         <span class="toolbar-spacer"></span>
 
         <select id="terminal-font-size" title="終端字級" aria-label="終端字級">
@@ -141,6 +148,15 @@
         </header>
         <ul id="profile-list"></ul>
 
+        <header id="notion-panel-head" hidden>
+          <h2>Notion 任務</h2>
+          <span id="notion-count">0</span>
+          <button id="btn-notion-refresh" type="button" title="重新整理 Notion 任務" aria-label="重新整理 Notion 任務">
+            ↻
+          </button>
+        </header>
+        <ul id="notion-task-list" hidden></ul>
+
         <footer id="cli-status" title="CLI 設定：登入或 API 金鑰">
           <span id="cli-claude" class="cli-chip"></span>
           <span id="cli-codex" class="cli-chip"></span>
@@ -149,6 +165,9 @@
           <span id="cli-opencode" class="cli-chip"></span>
           <button id="btn-cli-refresh" type="button" title="重新偵測五支 CLI 的登入狀態">
             重新偵測
+          </button>
+          <button id="btn-integrations" type="button" title="互通與 Notion 整合設定" aria-label="整合設定">
+            整合
           </button>
           <button id="btn-cli-settings" type="button" title="CLI 設定" aria-label="CLI 設定">
             ⚙
@@ -534,6 +553,137 @@
         <menu>
           <button id="cli-open-terminal" type="button" class="primary">開啟終端</button>
           <button id="cli-close" value="cancel" type="submit">關閉</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <dialog id="integration-settings" aria-labelledby="integration-settings-title">
+      <form method="dialog" novalidate>
+        <h2 id="integration-settings-title">互通與 Notion 整合設定</h2>
+        <p class="cli-hint">Terminal 與工作流程式共用同一份設定；Token 以 Windows DPAPI 本機加密儲存。</p>
+
+        <section class="int-section">
+          <header>
+            <h3>Notion 連線憑證</h3>
+            <span id="int-notion-token-badge" class="cli-row-status">尚未設定</span>
+          </header>
+          <label class="cli-key">
+            Integration Token
+            <input id="int-notion-token" type="password" autocomplete="off" />
+          </label>
+          <div class="int-actions">
+            <button id="int-notion-test" type="button">測試連線</button>
+            <button id="int-notion-clear" type="button">清除 Token</button>
+          </div>
+          <p id="int-notion-test-status" class="int-status" role="status"></p>
+        </section>
+
+        <section class="int-section">
+          <header>
+            <h3>AI 共享 Notion 上下文（雙 AI 互驗）</h3>
+          </header>
+          <label class="int-check">
+            <input id="int-ctx-enabled" type="checkbox" />
+            啟用 AI 共享 Notion 頁面上下文
+          </label>
+          <label>
+            整合模式
+            <select id="int-ctx-mode">
+              <option value="app-managed">由 App 讀寫區塊並注入 {{notion.context}}（五支 CLI 通用）</option>
+              <option value="mcp-env">額外注入 NOTION_TOKEN 供 Notion MCP 使用</option>
+            </select>
+          </label>
+          <label class="int-check">
+            <input id="int-ctx-append" type="checkbox" />
+            工作流節點完成時自動將輸出摘要附加至 Notion 頁面
+          </label>
+        </section>
+
+        <section class="int-section">
+          <header>
+            <h3>Notion 任務看板同步</h3>
+          </header>
+          <label class="int-check">
+            <input id="int-hub-enabled" type="checkbox" />
+            啟用 Notion Database 任務看板與遠端批准
+          </label>
+          <label>
+            Database ID 或網址
+            <input id="int-hub-db" type="text" placeholder="貼上 32 碼 ID 或 Notion 資料庫網址" />
+          </label>
+          <div class="int-inline">
+            <label>
+              輪詢間隔（秒）
+              <input id="int-hub-poll" type="number" min="5" max="300" step="1" value="15" />
+            </label>
+            <label>
+              機器識別名稱
+              <input id="int-hub-machine" type="text" placeholder="例如 WORKSTATION-1" />
+            </label>
+          </div>
+          <label class="int-check">
+            <input id="int-hub-sync-runs" type="checkbox" />
+            同步工作流執行狀態與用量
+          </label>
+          <label class="int-check">
+            <input id="int-hub-remote-approval" type="checkbox" />
+            輪詢遠端批准（Approval 欄位）
+          </label>
+          <label class="int-check">
+            <input id="int-hub-auto-claim" type="checkbox" />
+            自動撿單（輪詢 Status = Ready 啟動工作流）
+          </label>
+        </section>
+
+        <section class="int-section">
+          <header>
+            <h3>本機 App 直連</h3>
+            <span id="int-bridge-status" class="cli-row-status">已停用</span>
+          </header>
+          <label class="int-check">
+            <input id="int-bridge-enabled" type="checkbox" />
+            啟用 Terminal ↔ 工作流本機直連（Named Pipe）
+          </label>
+          <label class="int-check">
+            <input id="int-bridge-prefer-terminal" type="checkbox" />
+            工作流接手節點時優先送到已開啟的 Terminal 視窗
+          </label>
+        </section>
+
+        <p id="int-errors" class="errors" role="status"></p>
+
+        <menu>
+          <button id="int-save" type="button" class="primary">儲存</button>
+          <button id="int-close" value="cancel" type="submit">關閉</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <dialog id="send-to-workflow" aria-labelledby="send-to-workflow-title">
+      <form method="dialog" novalidate>
+        <h2 id="send-to-workflow-title">送到工作流</h2>
+        <label>
+          工作流
+          <select id="sw-workflow"></select>
+        </label>
+        <p id="sw-desc" class="cli-hint"></p>
+        <div class="connection-directory-field">
+          <label for="sw-cwd">工作目錄</label>
+          <input id="sw-cwd" type="text" placeholder="輸入專案目錄完整路徑" />
+          <button id="sw-cwd-browse" type="button">瀏覽…</button>
+        </div>
+        <label>
+          任務
+          <textarea id="sw-task" rows="4" placeholder="要交給工作流執行的任務說明"></textarea>
+        </label>
+        <label id="sw-notion-row" hidden>
+          Notion 共享頁面（選填）
+          <input id="sw-notion-page" type="text" placeholder="貼上 Notion Page 網址或 ID" />
+        </label>
+        <p id="sw-errors" class="errors" role="status"></p>
+        <menu>
+          <button id="sw-start" type="button" class="primary">啟動工作流</button>
+          <button value="cancel" type="submit">取消</button>
         </menu>
       </form>
     </dialog>
